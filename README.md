@@ -4,6 +4,20 @@ A small macOS tool to Quit Apps, Kill the Process holding a port, and Kill any P
 
 Status: v1 in progress. See [docs/PLAN.md](docs/PLAN.md).
 
+## Install
+
+Needs macOS 13+ on Apple Silicon.
+
+1. Download `Reaper.zip` from the latest [GitHub Release](https://github.com/Onlyakr/reaper/releases), or build it yourself with `vp run release` (writes `dist-release/Reaper.zip`).
+2. Unzip it and move `Reaper.app` to `/Applications`.
+3. Reaper is ad-hoc signed and not notarized, so macOS blocks the first open. Right-click `Reaper.app` and choose **Open**, or open it once and then click **Open Anyway** in System Settings > Privacy & Security.
+
+From a terminal instead of step 3:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Reaper.app
+```
+
 ## Setup
 
 Needs macOS 13+ on Apple Silicon, Xcode (license accepted), [Rust](https://rustup.rs) stable and [Vite+](https://viteplus.dev) (`vp`). Node 26 and pnpm are picked up from `.node-version` and `package.json`.
@@ -22,5 +36,6 @@ vp install        # dependencies and the pre-commit hook
 | `vp test`                                   | UI unit tests (Vitest)                                               |
 | `vp exec tauri build`                       | Release build of `Reaper.app` in `src-tauri/target/release/bundle`   |
 | `vp exec tauri build --debug --bundles app` | Debug build, as CI runs it                                           |
+| `vp run release`                            | Ad-hoc signed release build, zipped to `dist-release/Reaper.zip`     |
 
 See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before opening a pull request.
