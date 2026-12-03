@@ -1,8 +1,12 @@
+import { Icon, SettingsIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/toaster";
 import { AppsTab } from "@/features/apps/apps-tab";
 import { PortsTab } from "@/features/ports/ports-tab";
 import { ProcessesTab } from "@/features/processes/processes-tab";
+import { SettingsView } from "@/features/settings/settings-view";
+import { useSettingsOpen } from "@/features/settings/use-settings-open";
 import { useShortcutFailure } from "@/features/settings/use-shortcut-failure";
 
 const TABS = [
@@ -13,31 +17,45 @@ const TABS = [
 
 export function App() {
   useShortcutFailure();
+  const [settingsOpen, setSettingsOpen] = useSettingsOpen();
 
   return (
-    <Tabs defaultValue="apps" className="h-full gap-0">
-      <header
-        data-tauri-drag-region
-        className="flex h-13 shrink-0 items-center justify-center px-4"
-      >
-        <TabsList className="w-full max-w-64">
-          {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="text-body">
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </header>
-      <TabsContent value="apps" className="mx-3 mb-3 min-h-0">
-        <AppsTab />
-      </TabsContent>
-      <TabsContent value="ports" className="mx-3 mb-3 min-h-0">
-        <PortsTab />
-      </TabsContent>
-      <TabsContent value="processes" className="mx-3 mb-3 min-h-0">
-        <ProcessesTab />
-      </TabsContent>
+    <>
+      {settingsOpen && <SettingsView onClose={() => setSettingsOpen(false)} />}
+      {/* Hidden, not unmounted, so each tab keeps its search and scroll while Settings is open. */}
+      <Tabs defaultValue="apps" className="h-full gap-0" hidden={settingsOpen}>
+        <header
+          data-tauri-drag-region
+          className="relative flex h-13 shrink-0 items-center justify-center px-12"
+        >
+          <TabsList className="w-full max-w-64">
+            {TABS.map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value} className="text-body">
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Settings"
+            className="absolute right-3"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Icon icon={SettingsIcon} />
+          </Button>
+        </header>
+        <TabsContent value="apps" className="mx-3 mb-3 min-h-0">
+          <AppsTab />
+        </TabsContent>
+        <TabsContent value="ports" className="mx-3 mb-3 min-h-0">
+          <PortsTab />
+        </TabsContent>
+        <TabsContent value="processes" className="mx-3 mb-3 min-h-0">
+          <ProcessesTab />
+        </TabsContent>
+      </Tabs>
       <Toaster />
-    </Tabs>
+    </>
   );
 }

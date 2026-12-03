@@ -1,0 +1,255 @@
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_autostart::ManagerExt;
+
+use crate::shortcut::{self, ShortcutStatus};
+
+pub const GRACE_PERIOD_SECS: std::ops::RangeInclusive<u8> = 1..=10;
+const DEFAULT_GRACE_PERIOD_SECS: u8 = crate::killer::GRACE_PERIOD.as_secs() as u8;
+const FILE_NAME: &str = "settings.json";
+
+/// What Reaper keeps in `settings.json`. Launch at login is not here: the LaunchAgent plist
+/// is the truth for it, so the toggle cannot disagree with the system.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub shortcut: String,
+    pub grace_period_secs: u8,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            shortcut: shortcut::DEFAULT_SHORTCUT.to_owned(),
+            grace_period_secs: DEFAULT_GRACE_PERIOD_SECS,
+        }
+    }
+}
+
+impl Settings {
+    /// Reads settings from JSON. A file Reaper cannot use falls back field by field to the
+    /// defaults, so one bad value does not reset the rest.
+    pub fn from_json(text: &str) -> Self {
+        let mut settings: Self = serde_json::from_str(text).unwrap_or_default();
+        if shortcut::parse(&settings.shortcut).is_err() {
+            settings.shortcut = shortcut::DEFAULT_SHORTCUT.to_owned();
+        }
+        if !GRACE_PERIOD_SECS.contains(&settings.grace_period_secs) {
+            settings.grace_period_secs = DEFAULT_GRACE_PERIOD_SECS;
+        }
+        settings
+    }
+
+    pub fn grace_period(&self) -> Duration {
+        Duration::from_secs(u64::from(self.grace_period_secs))
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SettingsError {
+    #[error("the Grace Period must be 1 to 10 seconds, not {0}")]
+    GracePeriodOutOfRange(u8),
+    #[error(transparent)]
+    Shortcut(#[from] shortcut::ShortcutError),
+    #[error("could not save settings: {0}")]
+    Save(#[from] io::Error),
+    #[error("could not change launch at login: {0}")]
+    LaunchAtLogin(String),
+}
+
+impl Serialize for SettingsError {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_string())
+    }
+}
+
+/// The settings in memory and the file they are saved to.
+pub struct SettingsStore {
+    path: PathBuf,
+    current: Mutex<Settings>,
+}
+
+impl SettingsStore {
+    pub fn load(path: PathBuf) -> Self {
+        let current = match fs::read_to_string(&path) {
+            Ok(text) => Settings::from_json(&text),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Settings::default(),
+            Err(error) => {
+                eprintln!("reaper: could not read {}: {error}", path.display());
+                Settings::default()
+            }
+        };
+        Self {
+            path,
+            current: Mutex::new(current),
+        }
+    }
+
+    pub fn get(&self) -> Settings {
+        self.current
+            .lock()
+            .map(|settings| settings.clone())
+            .unwrap_or_default()
+    }
+
+    fn update(&self, change: impl FnOnce(&mut Settings)) -> Result<(), SettingsError> {
+        let mut next = self.get();
+        change(&mut next);
+        save(&self.path, &next)?;
+        if let Ok(mut current) = self.current.lock() {
+            *current = next;
+        }
+        Ok(())
+    }
+}
+
+/// Writes to a temporary file, then renames it, so a crash mid-write cannot leave half a file.
+fn save(path: &Path, settings: &Settings) -> io::Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let text = serde_json::to_string_pretty(settings).map_err(io::Error::other)?;
+    let partial = path.with_extension("json.partial");
+    fs::write(&partial, text)?;
+    fs::rename(&partial, path)
+}
+
+pub fn store_path(app: &AppHandle) -> tauri::Result<PathBuf> {
+    Ok(app.path().app_config_dir()?.join(FILE_NAME))
+}
+
+/// What the Settings view shows.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsView {
+    pub launch_at_login: bool,
+    pub shortcut: ShortcutStatus,
+    pub grace_period_secs: u8,
+}
+
+fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
+    let launch_at_login = app.autolaunch().is_enabled().unwrap_or_else(|error| {
+        eprintln!("reaper: could not read launch at login: {error}");
+        false
+    });
+    SettingsView {
+        launch_at_login,
+        shortcut: shortcut::shortcut_status(app.state()),
+        grace_period_secs: store.get().grace_period_secs,
+    }
+}
+
+#[tauri::command]
+pub fn get_settings(app: AppHandle, store: State<'_, SettingsStore>) -> SettingsView {
+    view(&app, &store)
+}
+
+#[tauri::command]
+pub fn set_launch_at_login(
+    app: AppHandle,
+    store: State<'_, SettingsStore>,
+    enabled: bool,
+) -> Result<SettingsView, SettingsError> {
+    let autolaunch = app.autolaunch();
+    let result = if enabled {
+        autolaunch.enable()
+    } else {
+        autolaunch.disable()
+    };
+    result.map_err(|error| SettingsError::LaunchAtLogin(error.to_string()))?;
+    Ok(view(&app, &store))
+}
+
+#[tauri::command]
+pub fn set_shortcut(
+    app: AppHandle,
+    store: State<'_, SettingsStore>,
+    shortcut: String,
+) -> Result<SettingsView, SettingsError> {
+    let status = shortcut::change(&app, &shortcut)?;
+    store.update(|settings| settings.shortcut = status.shortcut)?;
+    Ok(view(&app, &store))
+}
+
+#[tauri::command]
+pub fn set_grace_period(
+    app: AppHandle,
+    store: State<'_, SettingsStore>,
+    secs: u8,
+) -> Result<SettingsView, SettingsError> {
+    if !GRACE_PERIOD_SECS.contains(&secs) {
+        return Err(SettingsError::GracePeriodOutOfRange(secs));
+    }
+    store.update(|settings| settings.grace_period_secs = secs)?;
+    Ok(view(&app, &store))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_path(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("reaper-settings-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir.join(FILE_NAME)
+    }
+
+    #[test]
+    fn defaults_to_option_command_k_and_three_seconds() {
+        let settings = Settings::default();
+        assert_eq!(settings.shortcut, "alt+super+KeyK");
+        assert_eq!(settings.grace_period(), Duration::from_secs(3));
+    }
+
+    #[test]
+    fn reads_saved_settings() {
+        let settings =
+            Settings::from_json(r#"{"shortcut":"control+alt+KeyR","gracePeriodSecs":7}"#);
+        assert_eq!(settings.shortcut, "control+alt+KeyR");
+        assert_eq!(settings.grace_period_secs, 7);
+    }
+
+    #[test]
+    fn replaces_only_the_bad_values() {
+        let settings = Settings::from_json(r#"{"shortcut":"shift+KeyK","gracePeriodSecs":7}"#);
+        assert_eq!(settings.shortcut, shortcut::DEFAULT_SHORTCUT);
+        assert_eq!(settings.grace_period_secs, 7);
+
+        let settings =
+            Settings::from_json(r#"{"shortcut":"control+alt+KeyR","gracePeriodSecs":0}"#);
+        assert_eq!(settings.shortcut, "control+alt+KeyR");
+        assert_eq!(settings.grace_period_secs, 3);
+        assert_eq!(
+            Settings::from_json(r#"{"gracePeriodSecs":11}"#).grace_period_secs,
+            3
+        );
+    }
+
+    #[test]
+    fn unreadable_json_falls_back_to_defaults() {
+        assert_eq!(Settings::from_json("not json"), Settings::default());
+        assert_eq!(Settings::from_json("{}"), Settings::default());
+    }
+
+    #[test]
+    fn settings_survive_a_restart() {
+        let path = temp_path("restart");
+        let store = SettingsStore::load(path.clone());
+        assert_eq!(store.get(), Settings::default());
+        store
+            .update(|settings| settings.grace_period_secs = 9)
+            .unwrap();
+
+        let reloaded = SettingsStore::load(path.clone());
+        assert_eq!(reloaded.get().grace_period_secs, 9);
+        assert!(!path.with_extension("json.partial").exists());
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+}

@@ -1,5 +1,6 @@
 use std::str::FromStr;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, Wry};
@@ -34,7 +35,11 @@ pub struct ShortcutStatus {
 }
 
 #[derive(Default)]
-pub struct ShortcutRegistry(Mutex<ShortcutStatus>);
+pub struct ShortcutRegistry {
+    status: Mutex<ShortcutStatus>,
+    /// While the Settings recorder listens, a press of the current shortcut must not hide the window.
+    recording: AtomicBool,
+}
 
 /// Parses and checks a shortcut. Shift alone is not enough: Shift+K would end typing a capital K.
 pub fn parse(text: &str) -> Result<Shortcut, ShortcutError> {
@@ -98,7 +103,11 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
     tauri_plugin_global_shortcut::Builder::new()
         .with_handler(
             |app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEvent| {
-                if event.state == ShortcutState::Pressed {
+                let recording = app
+                    .state::<ShortcutRegistry>()
+                    .recording
+                    .load(Ordering::SeqCst);
+                if event.state == ShortcutState::Pressed && !recording {
                     popover::toggle(app, None);
                 }
             },
@@ -128,17 +137,72 @@ pub fn register(app: &AppHandle, text: &str) -> Result<(), ShortcutError> {
             eprintln!("reaper: could not report the shortcut failure: {emit_error}");
         }
     }
-    if let Ok(mut current) = app.state::<ShortcutRegistry>().0.lock() {
+    store(app, status);
+    result.map(|_| ())
+}
+
+fn current(app: &AppHandle) -> ShortcutStatus {
+    shortcut_status(app.state::<ShortcutRegistry>())
+}
+
+fn store(app: &AppHandle, status: ShortcutStatus) {
+    if let Ok(mut current) = app.state::<ShortcutRegistry>().status.lock() {
         *current = status;
     }
-    result.map(|_| ())
+}
+
+/// Swaps the global shortcut for `text`. If the new one cannot be registered, the old one is
+/// put back, so a conflict never leaves Reaper without a shortcut that worked before.
+pub fn change(app: &AppHandle, text: &str) -> Result<ShortcutStatus, ShortcutError> {
+    let new = parse(text)?;
+    let before = current(app);
+    let old = parse(&before.shortcut)
+        .ok()
+        .filter(|_| before.error.is_none());
+    if old == Some(new) {
+        return Ok(before);
+    }
+    let shortcuts = app.global_shortcut();
+    if let Some(old) = old
+        && let Err(error) = shortcuts.unregister(old)
+    {
+        eprintln!("reaper: could not unregister {}: {error}", label(&old));
+    }
+    if shortcuts.register(new).is_ok() {
+        let status = ShortcutStatus {
+            shortcut: new.into_string(),
+            label: label(&new),
+            error: None,
+        };
+        store(app, status.clone());
+        return Ok(status);
+    }
+    if let Some(old) = old
+        && shortcuts.register(old).is_err()
+    {
+        let error = ShortcutError::Conflict(label(&old));
+        eprintln!("reaper: {error}");
+        store(
+            app,
+            ShortcutStatus {
+                error: Some(error.to_string()),
+                ..before
+            },
+        );
+    }
+    Err(ShortcutError::Conflict(label(&new)))
+}
+
+#[tauri::command]
+pub fn set_shortcut_recording(state: State<'_, ShortcutRegistry>, recording: bool) {
+    state.recording.store(recording, Ordering::SeqCst);
 }
 
 /// The UI asks on load, since a failure at startup happens before it can listen.
 #[tauri::command]
 pub fn shortcut_status(state: State<'_, ShortcutRegistry>) -> ShortcutStatus {
     state
-        .0
+        .status
         .lock()
         .map(|status| status.clone())
         .unwrap_or_default()
