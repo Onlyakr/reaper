@@ -1,3 +1,4 @@
+mod apps;
 mod ports;
 
 #[tauri::command]
@@ -8,7 +9,15 @@ async fn list_listening_ports() -> Result<Vec<ports::ListeningPort>, String> {
 pub fn run() {
     // Startup: without a window context the app cannot run, so panicking here is the only option.
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![list_listening_ports])
+        .manage(apps::IconCache::default())
+        .setup(|app| {
+            apps::observe_workspace(app.handle().clone());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            apps::list_apps,
+            list_listening_ports
+        ])
         .run(tauri::generate_context!())
         .expect("failed to start Reaper");
 }
