@@ -1,4 +1,5 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PortsTab } from "@/features/ports/ports-tab";
 
 const TABS = [
   { value: "apps", label: "Apps" },
@@ -21,7 +22,10 @@ export function App() {
           ))}
         </TabsList>
       </header>
-      {TABS.map((tab) => (
+      <TabsContent value="ports" className="mx-3 mb-3 min-h-0">
+        <PortsTab />
+      </TabsContent>
+      {TABS.filter((tab) => tab.value !== "ports").map((tab) => (
         <TabsContent
           key={tab.value}
           value={tab.value}
