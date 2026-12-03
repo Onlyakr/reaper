@@ -1,0 +1,68 @@
+import { useMemo, useState } from "react";
+
+import type { ConfirmRequest } from "@/components/confirm-dialog";
+import { PROCESS, countOf, nameList } from "@/features/bulk/summarize-outcomes";
+import { uniqueByPid, useBulkEnd } from "@/features/bulk/use-bulk-end";
+import { useSelection } from "@/features/bulk/use-selection";
+import { killProcess, type Access } from "@/lib/commands";
+
+export interface KillableRow {
+  pid: number;
+  name: string;
+  access: Access;
+}
+
+/**
+ * Selection and bulk Kill for the Ports and Processes tabs. Only Own Processes can be selected:
+ * a Foreign one needs its own admin dialog (ADR 0002) and a Protected one is never ended.
+ */
+export function useBulkKill(rows: readonly KillableRow[], onSettled: () => void) {
+  const selectable = useMemo(
+    () => rows.filter((row) => canSelectForKill(row)).map((row) => row.pid),
+    [rows],
+  );
+  const { selected, toggle, clear } = useSelection(selectable);
+  const { running, busy, run } = useBulkEnd();
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const targets = useMemo(
+    () => uniqueByPid(rows.filter((row) => selected.has(row.pid))),
+    [rows, selected],
+  );
+
+  const killSelected = () => {
+    if (targets.length === 0 || busy) return;
+    const count = countOf(targets.length, PROCESS);
+    setConfirm({
+      title: `Kill ${count}?`,
+      description: `${nameList(targets.map((target) => target.name))} each get SIGTERM, then SIGKILL after 3 seconds.`,
+      confirmLabel: `Kill ${count}`,
+      tone: "danger",
+      onConfirm: () => {
+        clear();
+        void run({
+          action: "Kill",
+          noun: PROCESS,
+          targets,
+          end: (target) => killProcess(target.pid, false),
+          onDone: onSettled,
+        });
+      },
+    });
+  };
+
+  return {
+    selected,
+    toggle,
+    clear,
+    running,
+    busy,
+    targets,
+    killSelected,
+    confirm,
+    closeConfirm: () => setConfirm(null),
+  };
+}
+
+export const canSelectForKill = (row: { access: Access }) => row.access === "own";
+
+export type BulkKill = ReturnType<typeof useBulkKill>;

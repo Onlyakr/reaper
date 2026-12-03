@@ -1,18 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog, type ConfirmRequest } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BulkActionBar, RowCheckbox } from "@/features/bulk/bulk-action-bar";
+import { APP, countOf, nameList } from "@/features/bulk/summarize-outcomes";
+import { useBulkEnd, type BulkTarget } from "@/features/bulk/use-bulk-end";
+import { useSelection } from "@/features/bulk/use-selection";
 import { quitApp, type RunningApp } from "@/lib/commands";
 import { toastOutcome } from "@/lib/toast-outcome";
 
@@ -23,10 +18,12 @@ export function AppsTab() {
   const { apps, error, showSkeleton, refresh, removeApp } = useRunningApps();
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<ReadonlySet<number>>(new Set());
-  // The target outlives `forceOpen` so the dialog keeps its title while it fades out.
-  const [forceTarget, setForceTarget] = useState<RunningApp | null>(null);
-  const [forceOpen, setForceOpen] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const visible = apps ? filterApps(apps, query) : [];
+  const pids = useMemo(() => (apps ?? []).map((app) => app.pid), [apps]);
+  const { selected, toggle, clear } = useSelection(pids);
+  const bulk = useBulkEnd();
+  const chosen = (apps ?? []).filter((app) => selected.has(app.pid));
 
   const end = (app: RunningApp, force: boolean) => {
     setPending((current) => new Set(current).add(app.pid));
@@ -43,6 +40,52 @@ export function AppsTab() {
           return next;
         });
       });
+  };
+
+  const endAll = (targets: readonly BulkTarget[], force: boolean) => {
+    clear();
+    void bulk.run({
+      action: force ? "Force Quit" : "Quit",
+      noun: APP,
+      targets,
+      end: (target) => quitApp(target.pid, force),
+      onEach: (target, outcome) => {
+        if (outcome.kind === "ended") removeApp(target.pid);
+      },
+    });
+  };
+
+  const forceQuit = (app: RunningApp) =>
+    setConfirm({
+      title: `Force Quit ${app.name}?`,
+      description: "Unsaved changes will be lost.",
+      confirmLabel: "Force Quit",
+      tone: "danger",
+      onConfirm: () => end(app, true),
+    });
+
+  const forceQuitSelected = () => {
+    const count = countOf(chosen.length, APP);
+    setConfirm({
+      title: `Force Quit ${count}?`,
+      description: `Unsaved changes in ${nameList(chosen.map((app) => app.name))} will be lost.`,
+      confirmLabel: `Force Quit ${count}`,
+      tone: "danger",
+      onConfirm: () => endAll(chosen, true),
+    });
+  };
+
+  const quitOthers = () => {
+    const others = (apps ?? []).filter((app) => !selected.has(app.pid));
+    if (others.length === 0) return;
+    const count = countOf(others.length, APP);
+    setConfirm({
+      title: `Quit ${count}?`,
+      description: `Every App except ${nameList(chosen.map((app) => app.name))} is asked to quit. Apps with unsaved changes may ask to save first.`,
+      confirmLabel: `Quit ${count}`,
+      tone: "danger",
+      onConfirm: () => endAll(others, false),
+    });
   };
 
   return (
@@ -84,26 +127,44 @@ export function AppsTab() {
               <AppRow
                 key={app.pid}
                 app={app}
-                pending={pending.has(app.pid)}
+                pending={pending.has(app.pid) || bulk.running.has(app.pid)}
+                selected={selected.has(app.pid)}
+                onToggle={() => toggle(app.pid)}
                 onQuit={() => end(app, false)}
-                onForceQuit={() => {
-                  setForceTarget(app);
-                  setForceOpen(true);
-                }}
+                onForceQuit={() => forceQuit(app)}
               />
             ))}
           </ul>
         )}
       </div>
-      <ForceQuitDialog
-        app={forceTarget}
-        open={forceOpen}
-        onCancel={() => setForceOpen(false)}
-        onConfirm={(app) => {
-          setForceOpen(false);
-          end(app, true);
-        }}
-      />
+      <BulkActionBar count={selected.size} busy={bulk.busy} onClear={clear}>
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={bulk.busy || chosen.length === (apps ?? []).length}
+          onClick={quitOthers}
+        >
+          Quit all except selected
+        </Button>
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={bulk.busy}
+          onClick={forceQuitSelected}
+          className="text-danger hover:text-danger"
+        >
+          Force Quit
+        </Button>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={bulk.busy}
+          onClick={() => endAll(chosen, false)}
+        >
+          {bulk.busy ? "Quitting…" : `Quit ${countOf(chosen.length, APP)}`}
+        </Button>
+      </BulkActionBar>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </div>
   );
 }
@@ -111,13 +172,18 @@ export function AppsTab() {
 interface AppRowProps {
   app: RunningApp;
   pending: boolean;
+  selected: boolean;
+  onToggle: () => void;
   onQuit: () => void;
   onForceQuit: () => void;
 }
 
-function AppRow({ app, pending, onQuit, onForceQuit }: AppRowProps) {
+function AppRow({ app, pending, selected, onToggle, onQuit, onForceQuit }: AppRowProps) {
   return (
-    <li className="group flex h-10 items-center gap-2.5 border-b px-3 last:border-b-0">
+    <li
+      className={`group flex h-10 items-center gap-2.5 border-b px-3 last:border-b-0 ${selected ? "bg-accent/10" : ""}`}
+    >
+      <RowCheckbox name={app.name} checked={selected} selectable onToggle={onToggle} />
       <AppIcon app={app} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
@@ -161,42 +227,6 @@ function AppRow({ app, pending, onQuit, onForceQuit }: AppRowProps) {
         </Button>
       </div>
     </li>
-  );
-}
-
-interface ForceQuitDialogProps {
-  app: RunningApp | null;
-  open: boolean;
-  onCancel: () => void;
-  onConfirm: (app: RunningApp) => void;
-}
-
-function ForceQuitDialog({ app, open, onCancel, onConfirm }: ForceQuitDialogProps) {
-  return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(open) => {
-        if (!open) onCancel();
-      }}
-    >
-      <AlertDialogContent size="sm">
-        <AlertDialogHeader>
-          <AlertDialogTitle>Force Quit {app?.name}?</AlertDialogTitle>
-          <AlertDialogDescription>Unsaved changes will be lost.</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => {
-              if (app) onConfirm(app);
-            }}
-          >
-            Force Quit
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 

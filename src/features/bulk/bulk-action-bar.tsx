@@ -1,0 +1,55 @@
+import type { ReactNode } from "react";
+
+import { ClearIcon, Icon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+
+/** The bar under the list while rows are selected. Actions come from the tab. */
+export function BulkActionBar({
+  count,
+  busy,
+  onClear,
+  children,
+}: {
+  count: number;
+  busy: boolean;
+  onClear: () => void;
+  children: ReactNode;
+}) {
+  if (count === 0 && !busy) return null;
+  return (
+    <section
+      aria-label="Selected rows"
+      className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 rounded-panel border bg-surface px-3 py-1.5"
+    >
+      <span className="min-w-0 flex-1 truncate text-body text-fg-muted">{count} selected</span>
+      <Button
+        size="icon-xs"
+        variant="ghost"
+        disabled={busy}
+        onClick={onClear}
+        aria-label="Clear selection"
+        title="Clear selection"
+      >
+        <Icon icon={ClearIcon} strokeWidth={1.8} />
+      </Button>
+      {children}
+    </section>
+  );
+}
+
+/** A row's checkbox. Rows that cannot be ended in bulk keep the space so names stay aligned. */
+export function RowCheckbox({
+  name,
+  checked,
+  selectable,
+  onToggle,
+}: {
+  name: string;
+  checked: boolean;
+  selectable: boolean;
+  onToggle: () => void;
+}) {
+  if (!selectable) return <span aria-hidden className="size-4 shrink-0" />;
+  return <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={`Select ${name}`} />;
+}
