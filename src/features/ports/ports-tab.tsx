@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,8 @@ import { KillRowAction } from "@/features/kill/kill-row-action";
 import { killRequestFor, useKill } from "@/features/kill/use-kill";
 import { BulkKillControls } from "@/features/kill/bulk-kill-controls";
 import { canSelectForKill, useBulkKill } from "@/features/kill/use-bulk-kill";
+import { useKillTabKeys } from "@/features/kill/use-kill-tab-keys";
+import { ACTIVE_ROW, useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
 import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { searchPorts } from "./search";
 
@@ -47,11 +49,27 @@ export function PortsTab() {
     [ports],
   );
   const bulk = useBulkKill(killable, refresh);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const rowKey = (port: ListeningPort) => `${port.pid}-${port.address}-${port.port}`;
+  const cursor = useRowCursor(visible.map(rowKey));
+  const activePort = visible.find((port) => rowKey(port) === cursor.active) ?? null;
+  useKillTabKeys({
+    searchRef,
+    query,
+    setQuery,
+    move: cursor.move,
+    active: activePort && { ...activePort, name: activePort.processName },
+    bulk,
+    killing,
+    requestKill,
+    refresh,
+  });
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="flex shrink-0 gap-2">
         <Input
+          ref={searchRef}
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -91,11 +109,12 @@ export function PortsTab() {
           </p>
         ) : (
           <TooltipProvider delay={300}>
-            <ul aria-label="Listening ports">
+            <ul aria-label="Listening ports" {...cursor.listProps}>
               {visible.map((port) => (
                 <PortRow
-                  key={`${port.pid}-${port.address}-${port.port}`}
+                  key={rowKey(port)}
                   port={port}
+                  cursorProps={cursor.rowProps(rowKey(port))}
                   killing={killing.has(port.pid) || bulk.running.has(port.pid)}
                   selected={bulk.selected.has(port.pid)}
                   onToggle={() => bulk.toggle(port.pid)}
@@ -114,11 +133,13 @@ export function PortsTab() {
 
 function PortRow({
   port,
+  cursorProps,
   killing,
   selected,
   onToggle,
   onKill,
 }: {
+  cursorProps: RowCursorProps;
   port: ListeningPort;
   killing: boolean;
   selected: boolean;
@@ -128,7 +149,8 @@ function PortRow({
   const isProtected = port.access === "protected";
   return (
     <li
-      className={`group flex h-9 items-center gap-3 border-b px-3 last:border-b-0 ${selected ? "bg-accent/10" : ""}`}
+      {...cursorProps}
+      className={`group flex h-9 items-center gap-3 border-b px-3 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-accent/10" : ""}`}
     >
       <RowCheckbox
         name={`${port.processName} on port ${port.port}`}

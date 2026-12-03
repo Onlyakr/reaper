@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,6 +8,8 @@ import { KillRowAction } from "@/features/kill/kill-row-action";
 import { killRequestFor, useKill } from "@/features/kill/use-kill";
 import { BulkKillControls } from "@/features/kill/bulk-kill-controls";
 import { canSelectForKill, useBulkKill } from "@/features/kill/use-bulk-kill";
+import { useKillTabKeys } from "@/features/kill/use-kill-tab-keys";
+import { ACTIVE_ROW, useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
 import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import type { ProcessInfo, ProcessSort } from "@/lib/commands";
 import { formatCpu, formatMemory } from "./format";
@@ -41,11 +43,26 @@ export function ProcessesTab() {
     () => (searching ? searchProcesses(processes ?? [], query) : (processes ?? [])),
     [processes, query, searching],
   );
+  const searchRef = useRef<HTMLInputElement>(null);
+  const cursor = useRowCursor(visible.map((process) => process.pid));
+  const activeProcess = visible.find((process) => process.pid === cursor.active) ?? null;
+  useKillTabKeys({
+    searchRef,
+    query,
+    setQuery,
+    move: cursor.move,
+    active: activeProcess,
+    bulk,
+    killing,
+    requestKill,
+    refresh,
+  });
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="flex shrink-0 gap-2">
         <Input
+          ref={searchRef}
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -87,11 +104,12 @@ export function ProcessesTab() {
           </p>
         ) : (
           <TooltipProvider delay={300}>
-            <ul aria-label="Processes">
+            <ul aria-label="Processes" {...cursor.listProps}>
               {visible.map((process) => (
                 <ProcessRow
                   key={process.pid}
                   process={process}
+                  cursorProps={cursor.rowProps(process.pid)}
                   killing={killing.has(process.pid) || bulk.running.has(process.pid)}
                   selected={bulk.selected.has(process.pid)}
                   onToggle={() => bulk.toggle(process.pid)}
@@ -147,11 +165,13 @@ function SortControl({
 
 function ProcessRow({
   process,
+  cursorProps,
   killing,
   selected,
   onToggle,
   onKill,
 }: {
+  cursorProps: RowCursorProps;
   process: ProcessInfo;
   killing: boolean;
   selected: boolean;
@@ -162,7 +182,8 @@ function ProcessRow({
   const dimmed = isProtected ? "text-fg-muted" : "";
   return (
     <li
-      className={`group flex h-9 items-center gap-3 border-b px-3 last:border-b-0 ${selected ? "bg-accent/10" : ""}`}
+      {...cursorProps}
+      className={`group flex h-9 items-center gap-3 border-b px-3 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-accent/10" : ""}`}
     >
       <RowCheckbox
         name={`${process.name} (PID ${process.pid})`}

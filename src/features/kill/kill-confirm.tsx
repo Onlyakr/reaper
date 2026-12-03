@@ -1,14 +1,7 @@
 import { Icon, ShieldWarningIcon } from "@/components/icons";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { useMemo } from "react";
+
+import { ConfirmDialog, type ConfirmRequest } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 
 /** A Kill the user asked for, waiting for confirmation. `elevate` means Kill as admin. */
@@ -68,42 +61,24 @@ export function ConfirmKill({
   onCancel: () => void;
   onConfirm: (request: KillRequest) => void;
 }) {
-  const target = request ? `${request.name} (PID ${request.pid})` : "";
-  return (
-    <AlertDialog
-      open={request !== null}
-      onOpenChange={(open) => {
-        if (!open) onCancel();
-      }}
-    >
-      <AlertDialogContent size="sm">
-        <AlertDialogHeader>
-          <AlertDialogTitle className="text-title">
-            {request?.elevate ? `Kill ${target} as admin?` : `Kill ${target}?`}
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-body">
-            {request?.elevate
-              ? `${target} belongs to ${request.user ?? "another user"}. macOS will ask for an administrator password. Reaper never sees it. Then it gets SIGTERM, and SIGKILL after 3 seconds.`
-              : "It gets SIGTERM, then SIGKILL after 3 seconds."}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel size="sm">Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            size="sm"
-            className={
-              request?.elevate
-                ? "bg-warning text-white hover:bg-warning/90"
-                : "bg-danger text-white hover:bg-danger/90"
-            }
-            onClick={() => {
-              if (request) onConfirm(request);
-            }}
-          >
-            {request?.elevate ? "Kill as admin…" : "Kill"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
+  const confirm = useMemo<ConfirmRequest | null>(() => {
+    if (request === null) return null;
+    const target = `${request.name} (PID ${request.pid})`;
+    return request.elevate
+      ? {
+          title: `Kill ${target} as admin?`,
+          description: `${target} belongs to ${request.user ?? "another user"}. macOS will ask for an administrator password. Reaper never sees it. Then it gets SIGTERM, and SIGKILL after 3 seconds.`,
+          confirmLabel: "Kill as admin…",
+          tone: "warning",
+          onConfirm: () => onConfirm(request),
+        }
+      : {
+          title: `Kill ${target}?`,
+          description: "It gets SIGTERM, then SIGKILL after 3 seconds.",
+          confirmLabel: "Kill",
+          tone: "danger",
+          onConfirm: () => onConfirm(request),
+        };
+  }, [request, onConfirm]);
+  return <ConfirmDialog request={confirm} onClose={onCancel} />;
 }

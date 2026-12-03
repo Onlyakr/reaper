@@ -1,0 +1,96 @@
+import { describe, expect, test } from "vite-plus/test";
+
+import { commandFor, moveCursor, type KeyPress } from "./keymap";
+
+function press(key: string, extra: Partial<KeyPress> = {}): KeyPress {
+  return {
+    key,
+    metaKey: false,
+    altKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    focus: "other",
+    ...extra,
+  };
+}
+
+const cmd = { metaKey: true };
+
+describe("commandFor", () => {
+  test("⌘1 to ⌘3 switch tabs, even from the search field", () => {
+    expect(commandFor(press("1", cmd))).toEqual({ kind: "tab", index: 0 });
+    expect(commandFor(press("3", { ...cmd, focus: "text" }))).toEqual({ kind: "tab", index: 2 });
+    expect(commandFor(press("4", cmd))).toBeNull();
+  });
+
+  test("⌘F focuses search and ⌘R refreshes", () => {
+    expect(commandFor(press("f", cmd))).toEqual({ kind: "focusSearch" });
+    expect(commandFor(press("r", { ...cmd, focus: "text" }))).toEqual({ kind: "refresh" });
+  });
+
+  test("arrows move the active row", () => {
+    expect(commandFor(press("ArrowUp"))).toEqual({ kind: "move", by: -1 });
+    expect(commandFor(press("ArrowDown", { focus: "text" }))).toEqual({ kind: "move", by: 1 });
+    expect(commandFor(press("ArrowDown", { focus: "control" }))).toBeNull();
+  });
+
+  test("Space selects only when no control or field would use it", () => {
+    expect(commandFor(press(" "))).toEqual({ kind: "toggleSelect" });
+    expect(commandFor(press(" ", { focus: "text" }))).toBeNull();
+    expect(commandFor(press(" ", { focus: "control" }))).toBeNull();
+  });
+
+  test("⌘⌫ ends and ⌥⌘⌫ force ends", () => {
+    expect(commandFor(press("Backspace", cmd))).toEqual({ kind: "end" });
+    expect(commandFor(press("Backspace", { ...cmd, altKey: true }))).toEqual({
+      kind: "forceEnd",
+    });
+    expect(commandFor(press("Backspace", { ...cmd, focus: "control" }))).toEqual({ kind: "end" });
+  });
+
+  test("⌘⌫ in the search field deletes text instead of ending", () => {
+    expect(commandFor(press("Backspace", { ...cmd, focus: "text" }))).toBeNull();
+  });
+
+  test("plain Backspace never ends anything", () => {
+    expect(commandFor(press("Backspace"))).toBeNull();
+  });
+
+  test("Esc is a command everywhere outside dialogs", () => {
+    expect(commandFor(press("Escape", { focus: "text" }))).toEqual({ kind: "escape" });
+  });
+
+  test("a dialog keeps every key, so Esc cancels and Enter confirms there", () => {
+    expect(commandFor(press("Escape", { focus: "dialog" }))).toBeNull();
+    expect(commandFor(press("Backspace", { ...cmd, focus: "dialog" }))).toBeNull();
+  });
+
+  test("ignores Control and Shift chords", () => {
+    expect(commandFor(press("r", { ...cmd, shiftKey: true }))).toBeNull();
+    expect(commandFor(press("f", { ctrlKey: true }))).toBeNull();
+    expect(commandFor(press(",", cmd))).toBeNull();
+  });
+});
+
+describe("moveCursor", () => {
+  const keys = [10, 20, 30];
+
+  test("starts at the first row going down and the last going up", () => {
+    expect(moveCursor(keys, null, 1)).toBe(10);
+    expect(moveCursor(keys, null, -1)).toBe(30);
+  });
+
+  test("steps and stops at either end", () => {
+    expect(moveCursor(keys, 10, 1)).toBe(20);
+    expect(moveCursor(keys, 30, 1)).toBe(30);
+    expect(moveCursor(keys, 10, -1)).toBe(10);
+  });
+
+  test("restarts when the active row left the list", () => {
+    expect(moveCursor(keys, 99, 1)).toBe(10);
+  });
+
+  test("has no row in an empty list", () => {
+    expect(moveCursor([], 10, 1)).toBeNull();
+  });
+});

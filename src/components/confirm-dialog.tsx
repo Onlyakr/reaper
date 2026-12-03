@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   AlertDialog,
@@ -36,6 +36,12 @@ export function ConfirmDialog({
   // Keep the last request so the dialog keeps its text while it fades out.
   const [shown, setShown] = useState(request);
   if (request !== null && request !== shown) setShown(request);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
+  const confirm = () => {
+    onClose();
+    shown?.onConfirm();
+  };
 
   return (
     <AlertDialog
@@ -44,7 +50,16 @@ export function ConfirmDialog({
         if (!open) onClose();
       }}
     >
-      <AlertDialogContent size="sm">
+      {/* Focus starts on the safe Cancel; Return still confirms, as in a macOS alert. */}
+      <AlertDialogContent
+        size="sm"
+        initialFocus={cancelRef}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.repeat || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          confirm();
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle className="text-title">{shown?.title}</AlertDialogTitle>
           <AlertDialogDescription className="text-body">
@@ -52,15 +67,10 @@ export function ConfirmDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel size="sm">Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            size="sm"
-            className={TONE[shown?.tone ?? "danger"]}
-            onClick={() => {
-              onClose();
-              shown?.onConfirm();
-            }}
-          >
+          <AlertDialogCancel ref={cancelRef} size="sm">
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction size="sm" className={TONE[shown?.tone ?? "danger"]} onClick={confirm}>
             {shown?.confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
