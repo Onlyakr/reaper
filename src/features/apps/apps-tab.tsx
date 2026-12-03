@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { ConfirmDialog, type ConfirmRequest } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,8 @@ import { BulkActionBar, RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { APP, countOf, nameList } from "@/features/bulk/summarize-outcomes";
 import { useBulkEnd, type BulkTarget } from "@/features/bulk/use-bulk-end";
 import { useSelection } from "@/features/bulk/use-selection";
+import { useTabKeys } from "@/features/keyboard/use-keyboard";
+import { ACTIVE_ROW, useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
 import { quitApp, type RunningApp } from "@/lib/commands";
 import { toastOutcome } from "@/lib/toast-outcome";
 
@@ -24,6 +26,9 @@ export function AppsTab() {
   const { selected, toggle, clear } = useSelection(pids);
   const bulk = useBulkEnd();
   const chosen = (apps ?? []).filter((app) => selected.has(app.pid));
+  const searchRef = useRef<HTMLInputElement>(null);
+  const cursor = useRowCursor(visible.map((app) => app.pid));
+  const activeApp = visible.find((app) => app.pid === cursor.active) ?? null;
 
   const end = (app: RunningApp, force: boolean) => {
     setPending((current) => new Set(current).add(app.pid));
@@ -88,15 +93,41 @@ export function AppsTab() {
     });
   };
 
+  useTabKeys({
+    focusSearch: () => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    },
+    move: cursor.move,
+    toggleSelect: () => {
+      if (activeApp) toggle(activeApp.pid);
+    },
+    end: () => {
+      if (bulk.busy) return;
+      if (chosen.length > 0) endAll(chosen, false);
+      else if (activeApp && !pending.has(activeApp.pid)) end(activeApp, false);
+    },
+    forceEnd: () => {
+      if (bulk.busy) return;
+      if (chosen.length > 0) forceQuitSelected();
+      else if (activeApp && !pending.has(activeApp.pid)) forceQuit(activeApp);
+    },
+    refresh,
+    escape: () => {
+      if (query !== "") setQuery("");
+      else if (selected.size > 0) clear();
+      else return false;
+      return true;
+    },
+  });
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <Input
+        ref={searchRef}
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setQuery("");
-        }}
         placeholder="Search Apps"
         aria-label="Search Apps"
         spellCheck={false}
@@ -122,11 +153,12 @@ export function AppsTab() {
           </p>
         )}
         {visible.length > 0 && (
-          <ul aria-label="Running Apps">
+          <ul aria-label="Running Apps" {...cursor.listProps}>
             {visible.map((app) => (
               <AppRow
                 key={app.pid}
                 app={app}
+                cursorProps={cursor.rowProps(app.pid)}
                 pending={pending.has(app.pid) || bulk.running.has(app.pid)}
                 selected={selected.has(app.pid)}
                 onToggle={() => toggle(app.pid)}
@@ -171,6 +203,7 @@ export function AppsTab() {
 
 interface AppRowProps {
   app: RunningApp;
+  cursorProps: RowCursorProps;
   pending: boolean;
   selected: boolean;
   onToggle: () => void;
@@ -178,10 +211,19 @@ interface AppRowProps {
   onForceQuit: () => void;
 }
 
-function AppRow({ app, pending, selected, onToggle, onQuit, onForceQuit }: AppRowProps) {
+function AppRow({
+  app,
+  cursorProps,
+  pending,
+  selected,
+  onToggle,
+  onQuit,
+  onForceQuit,
+}: AppRowProps) {
   return (
     <li
-      className={`group flex h-10 items-center gap-2.5 border-b px-3 last:border-b-0 ${selected ? "bg-accent/10" : ""}`}
+      {...cursorProps}
+      className={`group flex h-10 items-center gap-2.5 border-b px-3 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-accent/10" : ""}`}
     >
       <RowCheckbox name={app.name} checked={selected} selectable onToggle={onToggle} />
       <AppIcon app={app} />

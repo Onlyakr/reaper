@@ -149,6 +149,12 @@ pub fn hide(app: &AppHandle) {
     }
 }
 
+/// Esc with nothing left to clear closes the popover.
+#[tauri::command]
+pub fn hide_window(app: AppHandle) {
+    hide(&app);
+}
+
 /// Opens the window if it is closed, closes it if it is open.
 pub fn toggle(app: &AppHandle, anchor: Option<Rect>) {
     let Some(window) = main_window(app) else {

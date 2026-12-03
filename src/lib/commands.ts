@@ -148,3 +148,10 @@ export function setGracePeriod(secs: number): Promise<Settings> {
 export function onOpenSettings(handler: () => void): Promise<UnlistenFn> {
   return listen("open-settings", handler);
 }
+
+// Window
+
+/** Closes the menu bar popover. */
+export function hideWindow(): Promise<void> {
+  return invoke<void>("hide_window");
+}

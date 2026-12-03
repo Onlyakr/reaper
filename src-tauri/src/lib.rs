@@ -93,7 +93,8 @@ pub fn run() {
             settings::get_settings,
             settings::set_launch_at_login,
             settings::set_shortcut,
-            settings::set_grace_period
+            settings::set_grace_period,
+            popover::hide_window
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Reaper");

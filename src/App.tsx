@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { Icon, SettingsIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,6 +10,8 @@ import { ProcessesTab } from "@/features/processes/processes-tab";
 import { SettingsView } from "@/features/settings/settings-view";
 import { useSettingsOpen } from "@/features/settings/use-settings-open";
 import { useShortcutFailure } from "@/features/settings/use-shortcut-failure";
+import { TabKeysContext, createTabKeysSlot, useKeyboard } from "@/features/keyboard/use-keyboard";
+import { hideWindow } from "@/lib/commands";
 
 const TABS = [
   { value: "apps", label: "Apps" },
@@ -15,15 +19,30 @@ const TABS = [
   { value: "processes", label: "Processes" },
 ] as const;
 
+type TabValue = (typeof TABS)[number]["value"];
+
 export function App() {
   useShortcutFailure();
   const [settingsOpen, setSettingsOpen] = useSettingsOpen();
+  const [tab, setTab] = useState<TabValue>("apps");
+  const [tabKeys] = useState(createTabKeysSlot);
+  useKeyboard({
+    slot: tabKeys,
+    enabled: !settingsOpen,
+    onTab: (index) => setTab(TABS[index].value),
+    onEscapeIdle: () => void hideWindow(),
+  });
 
   return (
-    <>
+    <TabKeysContext value={tabKeys}>
       {settingsOpen && <SettingsView onClose={() => setSettingsOpen(false)} />}
       {/* Hidden, not unmounted, so each tab keeps its search and scroll while Settings is open. */}
-      <Tabs defaultValue="apps" className="h-full gap-0" hidden={settingsOpen}>
+      <Tabs
+        value={tab}
+        onValueChange={(value: TabValue) => setTab(value)}
+        className="h-full gap-0"
+        hidden={settingsOpen}
+      >
         <header
           data-tauri-drag-region
           className="relative flex h-13 shrink-0 items-center justify-center px-12"
@@ -56,6 +75,6 @@ export function App() {
         </TabsContent>
       </Tabs>
       <Toaster />
-    </>
+    </TabKeysContext>
   );
 }
