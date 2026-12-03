@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::ptr::{NonNull, null_mut};
-use std::sync::Mutex;
+use std::sync::{Mutex, mpsc};
+use std::thread;
+use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -17,7 +19,12 @@ use objc2_foundation::{NSDictionary, NSNotification, NSPoint, NSRect, NSSize};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
+use crate::outcome::EndOutcome;
+
 pub const APPS_CHANGED: &str = "apps-changed";
+
+const GRACE_PERIOD: Duration = Duration::from_secs(3);
+const POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 const FINDER_BUNDLE_ID: &str = "com.apple.finder";
 /// 32 pt rendered at 2x for Retina.
@@ -158,6 +165,117 @@ fn render_png(icon: &NSImage) -> Option<Vec<u8>> {
     Some(png.to_vec())
 }
 
+/// What happened when Reaper asked AppKit to Quit or Force Quit a PID.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum QuitRequest {
+    /// The PID is not a listed App, so Reaper sent nothing.
+    NotListed,
+    Sent {
+        name: String,
+    },
+    Rejected {
+        name: String,
+    },
+}
+
+/// Quits (or with `force`, Force Quits) the App with this PID, then waits up to the Grace Period
+/// for it to end.
+#[tauri::command]
+pub async fn quit_app(app: AppHandle, pid: i32, force: bool) -> EndOutcome {
+    let (sender, receiver) = mpsc::channel();
+    let sent = app.run_on_main_thread(move || {
+        let _ = sender.send(request_quit(pid, force, std::process::id() as i32));
+    });
+    if let Err(error) = sent {
+        return EndOutcome::Failed {
+            reason: error.to_string(),
+        };
+    }
+    // The wait sleeps, so it runs on a blocking thread, never on the main thread.
+    let waited = tauri::async_runtime::spawn_blocking(move || {
+        let request = receiver.recv().ok()?;
+        let ended = match &request {
+            QuitRequest::Sent { .. } => wait_for_end(|| pid_running(pid), GRACE_PERIOD),
+            _ => false,
+        };
+        Some((request, ended))
+    })
+    .await;
+    match waited {
+        Ok(Some((request, ended))) => quit_outcome(&request, force, ended),
+        Ok(None) => EndOutcome::Failed {
+            reason: "the quit request was dropped".into(),
+        },
+        Err(error) => EndOutcome::Failed {
+            reason: error.to_string(),
+        },
+    }
+}
+
+// AppKit documents NSRunningApplication as thread safe; the command still calls this on the main
+// thread so the lookup sees the same App list as `list_apps`.
+fn request_quit(pid: i32, force: bool, own_pid: i32) -> QuitRequest {
+    let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) else {
+        return QuitRequest::NotListed;
+    };
+    let bundle_id = app.bundleIdentifier().map(|id| id.to_string());
+    let regular = app.activationPolicy() == NSApplicationActivationPolicy::Regular;
+    if !is_listed(regular, bundle_id.as_deref(), pid, own_pid) || app.isTerminated() {
+        return QuitRequest::NotListed;
+    }
+    let name = app
+        .localizedName()
+        .map(|name| name.to_string())
+        .or(bundle_id)
+        .unwrap_or_else(|| format!("PID {pid}"));
+    let accepted = if force {
+        app.forceTerminate()
+    } else {
+        app.terminate()
+    };
+    if accepted {
+        QuitRequest::Sent { name }
+    } else {
+        QuitRequest::Rejected { name }
+    }
+}
+
+fn pid_running(pid: i32) -> bool {
+    // SAFETY: signal 0 only checks that the PID exists; nothing is delivered.
+    let result = unsafe { libc::kill(pid, 0) };
+    result == 0 || std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
+}
+
+/// Polls every `POLL_INTERVAL` until `running` reports false or `grace` passes. True if it ended.
+fn wait_for_end(mut running: impl FnMut() -> bool, grace: Duration) -> bool {
+    let polls = grace.as_millis() / POLL_INTERVAL.as_millis();
+    for _ in 0..polls {
+        if !running() {
+            return true;
+        }
+        thread::sleep(POLL_INTERVAL);
+    }
+    !running()
+}
+
+fn quit_outcome(request: &QuitRequest, force: bool, ended: bool) -> EndOutcome {
+    match request {
+        QuitRequest::NotListed => EndOutcome::Refused {
+            reason: "it is not a running App".into(),
+        },
+        QuitRequest::Rejected { name } => EndOutcome::Failed {
+            reason: format!("macOS did not accept the request to end {name}"),
+        },
+        QuitRequest::Sent { .. } if ended => EndOutcome::Ended,
+        QuitRequest::Sent { name } if force => EndOutcome::Failed {
+            reason: format!("{name} is still running after Force Quit"),
+        },
+        QuitRequest::Sent { name } => EndOutcome::Refused {
+            reason: format!("{name} is still open. It may be asking to save."),
+        },
+    }
+}
+
 /// Emits `apps-changed` whenever an App launches, terminates, activates, hides or unhides.
 pub fn observe_workspace(app: AppHandle) {
     let center = NSWorkspace::sharedWorkspace().notificationCenter();
@@ -235,6 +353,132 @@ mod tests {
         sort_by_name(&mut apps);
         let pids: Vec<i32> = apps.iter().map(|a| a.pid).collect();
         assert_eq!(pids, vec![2, 4, 3, 1]);
+    }
+
+    fn sent() -> QuitRequest {
+        QuitRequest::Sent {
+            name: "Chess".into(),
+        }
+    }
+
+    #[test]
+    fn quit_that_ends_is_ended() {
+        assert_eq!(quit_outcome(&sent(), false, true), EndOutcome::Ended);
+        assert_eq!(quit_outcome(&sent(), true, true), EndOutcome::Ended);
+    }
+
+    #[test]
+    fn quit_still_open_is_refused() {
+        assert_eq!(
+            quit_outcome(&sent(), false, false),
+            EndOutcome::Refused {
+                reason: "Chess is still open. It may be asking to save.".into()
+            }
+        );
+    }
+
+    #[test]
+    fn force_quit_still_running_failed() {
+        assert!(matches!(
+            quit_outcome(&sent(), true, false),
+            EndOutcome::Failed { .. }
+        ));
+    }
+
+    #[test]
+    fn refuses_pid_that_is_not_an_app() {
+        assert!(matches!(
+            quit_outcome(&QuitRequest::NotListed, true, true),
+            EndOutcome::Refused { .. }
+        ));
+    }
+
+    #[test]
+    fn rejected_request_failed() {
+        let rejected = QuitRequest::Rejected {
+            name: "Chess".into(),
+        };
+        assert!(matches!(
+            quit_outcome(&rejected, false, true),
+            EndOutcome::Failed { .. }
+        ));
+    }
+
+    #[test]
+    fn refuses_reaper_and_non_apps_before_sending() {
+        let own = std::process::id() as i32;
+        assert_eq!(request_quit(own, true, own), QuitRequest::NotListed);
+        assert_eq!(request_quit(1, true, own), QuitRequest::NotListed);
+        assert_eq!(request_quit(0, true, own), QuitRequest::NotListed);
+        assert_eq!(request_quit(-1, true, own), QuitRequest::NotListed);
+    }
+
+    #[test]
+    fn wait_stops_once_ended() {
+        let mut polls = 0;
+        let ended = wait_for_end(
+            || {
+                polls += 1;
+                polls < 3
+            },
+            GRACE_PERIOD,
+        );
+        assert!(ended);
+        assert_eq!(polls, 3);
+    }
+
+    #[test]
+    fn wait_gives_up_after_grace_period() {
+        assert!(!wait_for_end(|| true, Duration::from_millis(200)));
+    }
+
+    fn pgrep(name: &str) -> String {
+        let out = std::process::Command::new("pgrep")
+            .args(["-x", name])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    /// Launches its own Chess, ends it, and checks the outcome. Skips if Chess is already running
+    /// so it never ends an App the user opened.
+    fn quit_own_chess(force: bool) {
+        if !pgrep("Chess").is_empty() {
+            eprintln!("Chess is already running; skipping");
+            return;
+        }
+        std::process::Command::new("open")
+            .args(["-n", "-g", "-a", "Chess"])
+            .status()
+            .unwrap();
+        let mut pid = String::new();
+        for _ in 0..50 {
+            pid = pgrep("Chess");
+            if !pid.is_empty() {
+                break;
+            }
+            thread::sleep(POLL_INTERVAL);
+        }
+        let pid: i32 = pid.parse().unwrap();
+        // Give AppKit time to register the App and finish launching before asking it to Quit.
+        thread::sleep(Duration::from_secs(2));
+        let request = request_quit(pid, force, std::process::id() as i32);
+        assert!(matches!(request, QuitRequest::Sent { .. }), "{request:?}");
+        let ended = wait_for_end(|| pid_running(pid), GRACE_PERIOD);
+        assert_eq!(quit_outcome(&request, force, ended), EndOutcome::Ended);
+    }
+
+    // Run with `cargo test -- --ignored --test-threads=1`.
+    #[test]
+    #[ignore = "launches and Quits Chess"]
+    fn quits_an_app_it_launched() {
+        quit_own_chess(false);
+    }
+
+    #[test]
+    #[ignore = "launches and Force Quits Chess"]
+    fn force_quits_an_app_it_launched() {
+        quit_own_chess(true);
     }
 
     #[test]

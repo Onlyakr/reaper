@@ -27,6 +27,11 @@ export function listApps(): Promise<RunningApp[]> {
   return invoke<RunningApp[]>("list_apps");
 }
 
+/** Quit the App, or with `force`, Force Quit it. Waits up to the Grace Period for it to end. */
+export function quitApp(pid: number, force: boolean): Promise<EndOutcome> {
+  return invoke<EndOutcome>("quit_app", { pid, force });
+}
+
 export function onAppsChanged(handler: () => void): Promise<UnlistenFn> {
   return listen("apps-changed", handler);
 }
