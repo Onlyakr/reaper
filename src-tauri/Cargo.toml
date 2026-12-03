@@ -21,6 +21,7 @@ objc2 = "0.6.5"
 objc2-app-kit = "0.3.2"
 objc2-foundation = "0.3.2"
 serde = { version = "1.0.229", features = ["derive"] }
+sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }
 tauri = { version = "2.13.0", features = ["macos-private-api"] }
 thiserror = "2.0.21"
 

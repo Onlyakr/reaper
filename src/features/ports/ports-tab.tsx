@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Icon, LockIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { killProcess, listListeningPorts, type ListeningPort } from "@/lib/commands";
-import { toastOutcome } from "@/lib/toast-outcome";
-import { ConfirmKill, KillButton, type KillRequest } from "@/features/kill/kill-confirm";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { listListeningPorts, type ListeningPort } from "@/lib/commands";
+import { ConfirmKill } from "@/features/kill/kill-confirm";
+import { KillRowAction } from "@/features/kill/kill-row-action";
+import { killRequestFor, useKill } from "@/features/kill/use-kill";
 import { searchPorts } from "./search";
 
 type LoadState =
@@ -17,8 +17,6 @@ type LoadState =
 export function PortsTab() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [query, setQuery] = useState("");
-  const [confirming, setConfirming] = useState<KillRequest | null>(null);
-  const [killing, setKilling] = useState<ReadonlySet<number>>(new Set());
 
   const refresh = useCallback(() => {
     listListeningPorts().then(
@@ -40,24 +38,7 @@ export function PortsTab() {
   const ports = useMemo(() => (state.status === "loaded" ? state.ports : []), [state]);
   const visible = useMemo(() => searchPorts(ports, query), [ports, query]);
 
-  const kill = useCallback(
-    ({ pid, name, elevate }: KillRequest) => {
-      setConfirming(null);
-      setKilling((current) => new Set(current).add(pid));
-      void killProcess(pid, elevate)
-        .catch((error: unknown) => ({ kind: "failed" as const, reason: String(error) }))
-        .then((outcome) => {
-          toastOutcome("Kill", name, pid, outcome);
-          setKilling((current) => {
-            const next = new Set(current);
-            next.delete(pid);
-            return next;
-          });
-          refresh();
-        });
-    },
-    [refresh],
-  );
+  const { confirming, killing, requestKill, cancel, kill } = useKill(refresh);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
@@ -108,21 +89,14 @@ export function PortsTab() {
                   key={`${port.pid}-${port.address}-${port.port}`}
                   port={port}
                   killing={killing.has(port.pid)}
-                  onKill={() =>
-                    setConfirming({
-                      pid: port.pid,
-                      name: port.processName,
-                      user: port.user,
-                      elevate: port.access === "foreign",
-                    })
-                  }
+                  onKill={() => requestKill(killRequestFor({ ...port, name: port.processName }))}
                 />
               ))}
             </ul>
           </TooltipProvider>
         )}
       </div>
-      <ConfirmKill request={confirming} onCancel={() => setConfirming(null)} onConfirm={kill} />
+      <ConfirmKill request={confirming} onCancel={cancel} onConfirm={kill} />
     </div>
   );
 }
@@ -152,67 +126,14 @@ function PortRow({
           {port.address} · PID {port.pid}
         </span>
       </div>
-      <RowAction port={port} killing={killing} onKill={onKill} />
+      <KillRowAction
+        name={port.processName}
+        pid={port.pid}
+        access={port.access}
+        protectedReason={port.protectedReason}
+        killing={killing}
+        onKill={onKill}
+      />
     </li>
-  );
-}
-
-function RowAction({
-  port,
-  killing,
-  onKill,
-}: {
-  port: ListeningPort;
-  killing: boolean;
-  onKill: () => void;
-}) {
-  switch (port.access) {
-    case "protected":
-      return (
-        <StatusHint
-          icon={LockIcon}
-          label="Protected"
-          reason={port.protectedReason ?? "Protected Process"}
-          className="text-fg-muted"
-        />
-      );
-    case "foreign":
-    case "own":
-      return (
-        <KillButton
-          name={port.processName}
-          pid={port.pid}
-          elevate={port.access === "foreign"}
-          killing={killing}
-          onKill={onKill}
-        />
-      );
-  }
-}
-
-function StatusHint({
-  icon,
-  label,
-  reason,
-  className,
-}: {
-  icon: typeof LockIcon;
-  label: string;
-  reason: string;
-  className: string;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        aria-label={`${label}: ${reason}`}
-        className={`flex shrink-0 items-center gap-1 rounded-control px-1 text-caption outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
-      >
-        <Icon icon={icon} size={14} strokeWidth={1.8} aria-hidden />
-        <span>{label}</span>
-      </TooltipTrigger>
-      <TooltipContent side="left" className="max-w-56 text-caption">
-        {reason}
-      </TooltipContent>
-    </Tooltip>
   );
 }

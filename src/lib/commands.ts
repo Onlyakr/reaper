@@ -64,3 +64,29 @@ export interface ListeningPort {
 export function listListeningPorts(): Promise<ListeningPort[]> {
   return invoke<ListeningPort[]>("list_listening_ports");
 }
+
+// Processes
+
+/** Mirrors `SortKey` in src-tauri/src/processes.rs. */
+export type ProcessSort = "cpu" | "memory" | "name";
+
+/** Mirrors `ProcessInfo` in src-tauri/src/processes.rs. */
+export interface ProcessInfo {
+  pid: number;
+  name: string;
+  /** Login name, or null when the user database has no entry for `uid`. */
+  user: string | null;
+  uid: number | null;
+  /** Percent of one core; can pass 100. */
+  cpu: number;
+  /** Resident memory in bytes. */
+  memory: number;
+  access: Access;
+  /** Set only when `access` is "protected". */
+  protectedReason: string | null;
+}
+
+/** Takes about 200 ms: Rust samples twice to measure CPU. */
+export function listProcesses(sort: ProcessSort, limit: number): Promise<ProcessInfo[]> {
+  return invoke<ProcessInfo[]>("list_processes", { sort, limit });
+}
