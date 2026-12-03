@@ -2,14 +2,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/toaster";
 import { AppsTab } from "@/features/apps/apps-tab";
 import { PortsTab } from "@/features/ports/ports-tab";
+import { ProcessesTab } from "@/features/processes/processes-tab";
 
 const TABS = [
   { value: "apps", label: "Apps" },
   { value: "ports", label: "Ports" },
   { value: "processes", label: "Processes" },
 ] as const;
-
-const PLACEHOLDER_TABS = ["processes"] as const;
 
 export function App() {
   return (
@@ -32,15 +31,9 @@ export function App() {
       <TabsContent value="ports" className="mx-3 mb-3 min-h-0">
         <PortsTab />
       </TabsContent>
-      {PLACEHOLDER_TABS.map((value) => (
-        <TabsContent
-          key={value}
-          value={value}
-          className="mx-3 mb-3 flex items-center justify-center rounded-panel border bg-surface text-body text-fg-muted"
-        >
-          Nothing here yet
-        </TabsContent>
-      ))}
+      <TabsContent value="processes" className="mx-3 mb-3 min-h-0">
+        <ProcessesTab />
+      </TabsContent>
       <Toaster />
     </Tabs>
   );

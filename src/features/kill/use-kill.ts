@@ -1,0 +1,43 @@
+import { useCallback, useState } from "react";
+import { killProcess, type Access } from "@/lib/commands";
+import { toastOutcome } from "@/lib/toast-outcome";
+import type { KillRequest } from "./kill-confirm";
+
+/** A row's Kill request: Foreign Processes go through Elevation. */
+export function killRequestFor(row: {
+  pid: number;
+  name: string;
+  user: string | null;
+  access: Access;
+}): KillRequest {
+  return { pid: row.pid, name: row.name, user: row.user, elevate: row.access === "foreign" };
+}
+
+/** The confirm, Kill and toast flow shared by the Ports and Processes tabs. */
+export function useKill(onSettled: () => void) {
+  const [confirming, setConfirming] = useState<KillRequest | null>(null);
+  const [killing, setKilling] = useState<ReadonlySet<number>>(new Set());
+
+  const kill = useCallback(
+    ({ pid, name, elevate }: KillRequest) => {
+      setConfirming(null);
+      setKilling((current) => new Set(current).add(pid));
+      void killProcess(pid, elevate)
+        .catch((error: unknown) => ({ kind: "failed" as const, reason: String(error) }))
+        .then((outcome) => {
+          toastOutcome("Kill", name, pid, outcome);
+          setKilling((current) => {
+            const next = new Set(current);
+            next.delete(pid);
+            return next;
+          });
+          onSettled();
+        });
+    },
+    [onSettled],
+  );
+
+  const cancel = useCallback(() => setConfirming(null), []);
+
+  return { confirming, killing, requestKill: setConfirming, cancel, kill };
+}
