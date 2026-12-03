@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 32" fill="none">
+  <g transform="translate(2 4)">
+    <path d="M15.6 22.4 L18.6 2.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M19.2 2.4 C12 0 4.4 2.6 1.2 12.4 C5.4 6.2 11.6 4.8 18.4 6.2 Z" fill="currentColor"/>
+  </g>
+  <text x="32" y="23.5" fill="currentColor" font-family="-apple-system, 'SF Pro Display', 'Inter', sans-serif" font-size="22" font-weight="650" letter-spacing="-0.6">reaper</text>
+</svg>
