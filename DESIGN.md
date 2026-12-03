@@ -57,3 +57,18 @@ Short and functional. A row that ends fades and collapses in 150 ms; tab content
 ## Copy
 
 Use the verbs in CONTEXT.md: Quit for Apps, Kill for Processes. Sentence case, no exclamation marks. Errors say what happened and what to do: "Could not kill node (PID 4821): permission denied. Try Kill as admin."
+
+## Brand mark
+
+A left-facing scythe, one color, on a 24 px grid. Files in `design/brand/`; `mark.svg` is the master, every other file derives from it.
+
+| File                                            | Use                                                                                      |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `mark.svg`                                      | In-app, favicon, docs. Uses `currentColor`                                               |
+| `app-icon.svg`, `app-icon-1024.png`             | App icon: white mark on the Ink squircle. Source for `tauri icon`                        |
+| `menubarTemplate.png`, `menubarTemplate@2x.png` | Menu bar (18 and 36 px). Black on transparent; set as a template image so macOS tints it |
+| `lockup.svg`                                    | Mark with the "reaper" wordmark, for README and releases                                 |
+
+- Ink (`#2a2a30` to `#0c0c0f`) is the brand background; Ember red stays for Kill, never behind the mark in the app icon.
+- Do not add grips, outlines, gradients or a second color to the mark.
+- Regenerate PNGs with `resvg` after editing an SVG.
