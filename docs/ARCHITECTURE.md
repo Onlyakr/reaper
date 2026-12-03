@@ -52,6 +52,8 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 - `processes`: `sysinfo` snapshot, refreshed twice for a CPU reading, sorted and limited.
 - `kill_policy`: pure `decide(target, current_uid, own_pid) -> Decision`.
 - `killer`: carries out a Decision. Grace Period 3 s, polling every 100 ms. A Foreign Process is ended only when the UI passes `elevate` (Kill as admin).
+- `tray`: the menu bar icon (a template image, so macOS tints it) and its menu: Open Reaper, Quit Reaper.
+- `popover`: menu bar mode. Reaper runs with the accessory activation policy (no Dock icon). The window opens under the tray icon, clamped to the screen, and hides on blur, except while the Elevation admin dialog is open so the Kill's outcome stays in view.
 - `elevation`: builds the osascript argv from an integer PID. One privileged shell sends SIGTERM, then SIGKILL after the Grace Period, and prints a marker saying which ended it, so each Kill shows one dialog.
 
 Protected Processes: PID 0, PID 1, Reaper's own PID, and names `launchd`, `kernel_task`, `WindowServer`, `loginwindow`. Changing this list needs an ADR.
