@@ -1,6 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+// End actions
+
+/** Mirrors `EndOutcome` in src-tauri/src/outcome.rs. */
+export type EndOutcome =
+  | { kind: "ended" }
+  | { kind: "endedAfterSigkill" }
+  | { kind: "refused"; reason: string }
+  | { kind: "cancelled" }
+  | { kind: "failed"; reason: string };
+
 // Apps
 
 export interface RunningApp {

@@ -1,4 +1,5 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Toaster } from "@/components/ui/toaster";
 import { AppsTab } from "@/features/apps/apps-tab";
 import { PortsTab } from "@/features/ports/ports-tab";
 
@@ -40,6 +41,7 @@ export function App() {
           Nothing here yet
         </TabsContent>
       ))}
+      <Toaster />
     </Tabs>
   );
 }
