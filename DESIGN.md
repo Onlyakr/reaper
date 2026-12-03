@@ -69,6 +69,6 @@ A left-facing scythe, one color, on a 24 px grid. Files in `design/brand/`; `mar
 | `menubarTemplate.png`, `menubarTemplate@2x.png` | Menu bar (18 and 36 px). Black on transparent; set as a template image so macOS tints it |
 | `lockup.svg`                                    | Mark with the "reaper" wordmark, for README and releases                                 |
 
-- Ink (`#2a2a30` to `#0c0c0f`) is the brand background; Ember red stays for Kill, never behind the mark in the app icon.
+- Ink (solid `#111113`, no gradient) is the brand background; Ember red stays for Kill, never behind the mark in the app icon.
 - Do not add grips, outlines, gradients or a second color to the mark.
 - Regenerate PNGs with `resvg` after editing an SVG.
