@@ -3,6 +3,9 @@ use std::process::Command;
 
 use serde::Serialize;
 
+use crate::kill_policy::{self, Access, KillTarget};
+use crate::killer;
+
 const LSOF: &str = "/usr/sbin/lsof";
 const LSOF_ARGS: [&str; 5] = ["-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcnLu"];
 
@@ -17,6 +20,16 @@ pub struct ListeningPort {
     pub uid: Option<u32>,
 }
 
+/// A Listening Port with how its Process may be ended, decided in Rust by the Kill policy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClassifiedPort {
+    #[serde(flatten)]
+    pub port: ListeningPort,
+    pub access: Access,
+    pub protected_reason: Option<String>,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum PortsError {
     #[error("could not run lsof: {0}")]
@@ -25,7 +38,7 @@ pub enum PortsError {
     Lsof(String),
 }
 
-pub fn list_listening_ports() -> Result<Vec<ListeningPort>, PortsError> {
+pub fn list_listening_ports() -> Result<Vec<ClassifiedPort>, PortsError> {
     let output = Command::new(LSOF).args(LSOF_ARGS).output()?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     // lsof exits 1 when nothing matches, so exit 1 with no output is an empty list, not an error.
@@ -36,7 +49,35 @@ pub fn list_listening_ports() -> Result<Vec<ListeningPort>, PortsError> {
     }
     let mut ports = parse_lsof(&stdout);
     ports.sort_by(|a, b| a.port.cmp(&b.port).then(a.pid.cmp(&b.pid)));
-    Ok(ports)
+    // SAFETY: getuid(2) cannot fail.
+    let current_uid = unsafe { libc::getuid() };
+    let own_pid = std::process::id();
+    Ok(ports
+        .into_iter()
+        .map(|port| {
+            // The kernel's answer wins; lsof's fields cover a Process that ended in between.
+            let target = killer::target_of(port.pid).unwrap_or_else(|| KillTarget {
+                pid: port.pid,
+                name: port.process_name.clone(),
+                uid: port.uid,
+            });
+            classify(port, &target, current_uid, own_pid)
+        })
+        .collect())
+}
+
+pub fn classify(
+    port: ListeningPort,
+    target: &KillTarget,
+    current_uid: u32,
+    own_pid: u32,
+) -> ClassifiedPort {
+    let decision = kill_policy::decide(target, current_uid, own_pid);
+    ClassifiedPort {
+        port,
+        access: decision.access(),
+        protected_reason: decision.refuse_reason().map(str::to_string),
+    }
 }
 
 #[derive(Default)]
@@ -187,6 +228,41 @@ mod tests {
     fn skips_malformed_lines() {
         let output = "n*:1\npabc\ncghost\nn*:2\n\np5\ncok\nu501\nLme\nnnoport\nn*:notanumber\nn*:99999\nn:80\nzjunk\nn*:8080\n";
         assert_eq!(parse_lsof(output), vec![port(8080, "*", 5, "ok")]);
+    }
+
+    #[test]
+    fn classified_port_serializes_flat_for_the_ui() {
+        let listener = port(3000, "127.0.0.1", 4821, "node");
+        let target = KillTarget {
+            pid: 4821,
+            name: "node".into(),
+            uid: Some(501),
+        };
+        let json = serde_json::to_value(classify(listener, &target, 501, 1)).unwrap();
+        assert_eq!(json["port"], 3000);
+        assert_eq!(json["processName"], "node");
+        assert_eq!(json["access"], "own");
+        assert_eq!(json["protectedReason"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn classifies_foreign_and_protected_ports() {
+        let foreign = KillTarget {
+            pid: 88,
+            name: "postgres".into(),
+            uid: Some(0),
+        };
+        let classified = classify(port(5432, "*", 88, "postgres"), &foreign, 501, 1);
+        assert_eq!(classified.access, Access::Foreign);
+
+        let protected = KillTarget {
+            pid: 300,
+            name: "launchd".into(),
+            uid: Some(501),
+        };
+        let classified = classify(port(7000, "*", 300, "launchd"), &protected, 501, 1);
+        assert_eq!(classified.access, Access::Protected);
+        assert!(classified.protected_reason.is_some());
     }
 
     #[test]
