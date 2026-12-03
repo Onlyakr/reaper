@@ -34,14 +34,14 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 
 ## Commands and events
 
-| Name                   | In              | Out                               |
-| ---------------------- | --------------- | --------------------------------- |
-| `list_apps`            |                 | `RunningApp[]`                    |
-| `quit_app`             | `pid`, `force`  | `EndOutcome`                      |
-| `list_listening_ports` |                 | `ListeningPort[]`                 |
-| `list_processes`       | `sort`, `limit` | `ProcessInfo[]`                   |
-| `kill_process`         | `pid`           | `EndOutcome`                      |
-| event `apps-changed`   |                 | fired on App launch and terminate |
+| Name                   | In               | Out                               |
+| ---------------------- | ---------------- | --------------------------------- |
+| `list_apps`            |                  | `RunningApp[]`                    |
+| `quit_app`             | `pid`, `force`   | `EndOutcome`                      |
+| `list_listening_ports` |                  | `ListeningPort[]`                 |
+| `list_processes`       | `sort`, `limit`  | `ProcessInfo[]`                   |
+| `kill_process`         | `pid`, `elevate` | `EndOutcome`                      |
+| event `apps-changed`   |                  | fired on App launch and terminate |
 
 `EndOutcome` is a tagged union: `ended`, `endedAfterSigkill`, `refused { reason }`, `cancelled`, `failed { reason }`. TypeScript mirrors of these types live in one file in the UI; change both sides in the same commit.
 
@@ -51,7 +51,8 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 - `ports`: runs `lsof -nP -iTCP -sTCP:LISTEN -F pcnLu` and hands stdout to `parse_lsof`, a pure function.
 - `processes`: `sysinfo` snapshot, refreshed twice for a CPU reading, sorted and limited.
 - `kill_policy`: pure `decide(target, current_uid, own_pid) -> Decision`.
-- `killer`: carries out a Decision. Grace Period 3 s, polling every 100 ms.
+- `killer`: carries out a Decision. Grace Period 3 s, polling every 100 ms. A Foreign Process is ended only when the UI passes `elevate` (Kill as admin).
+- `elevation`: builds the osascript argv from an integer PID. One privileged shell sends SIGTERM, then SIGKILL after the Grace Period, and prints a marker saying which ended it, so each Kill shows one dialog.
 
 Protected Processes: PID 0, PID 1, Reaper's own PID, and names `launchd`, `kernel_task`, `WindowServer`, `loginwindow`. Changing this list needs an ADR.
 
