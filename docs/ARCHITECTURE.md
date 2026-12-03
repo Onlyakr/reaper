@@ -34,14 +34,16 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 
 ## Commands and events
 
-| Name                   | In               | Out                               |
-| ---------------------- | ---------------- | --------------------------------- |
-| `list_apps`            |                  | `RunningApp[]`                    |
-| `quit_app`             | `pid`, `force`   | `EndOutcome`                      |
-| `list_listening_ports` |                  | `ListeningPort[]`                 |
-| `list_processes`       | `sort`, `limit`  | `ProcessInfo[]`                   |
-| `kill_process`         | `pid`, `elevate` | `EndOutcome`                      |
-| event `apps-changed`   |                  | fired on App launch and terminate |
+| Name                    | In               | Out                                        |
+| ----------------------- | ---------------- | ------------------------------------------ |
+| `list_apps`             |                  | `RunningApp[]`                             |
+| `quit_app`              | `pid`, `force`   | `EndOutcome`                               |
+| `list_listening_ports`  |                  | `ListeningPort[]`                          |
+| `list_processes`        | `sort`, `limit`  | `ProcessInfo[]`                            |
+| `kill_process`          | `pid`, `elevate` | `EndOutcome`                               |
+| `shortcut_status`       |                  | `ShortcutStatus`                           |
+| event `apps-changed`    |                  | fired on App launch and terminate          |
+| event `shortcut-failed` |                  | `ShortcutStatus`, on a failed registration |
 
 `EndOutcome` is a tagged union: `ended`, `endedAfterSigkill`, `refused { reason }`, `cancelled`, `failed { reason }`. TypeScript mirrors of these types live in one file in the UI; change both sides in the same commit.
 
@@ -54,6 +56,7 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 - `killer`: carries out a Decision. Grace Period 3 s, polling every 100 ms. A Foreign Process is ended only when the UI passes `elevate` (Kill as admin).
 - `tray`: the menu bar icon (a template image, so macOS tints it) and its menu: Open Reaper, Quit Reaper.
 - `popover`: menu bar mode. Reaper runs with the accessory activation policy (no Dock icon). The window opens under the tray icon, clamped to the screen, and hides on blur, except while the Elevation admin dialog is open so the Kill's outcome stays in view.
+- `shortcut`: the global shortcut (default ⌥⌘K) through `tauri-plugin-global-shortcut`, registered from Rust; the UI gets no plugin permission. Each press toggles the window. A failed registration is logged, kept for `shortcut_status` and emitted as `shortcut-failed`.
 - `elevation`: builds the osascript argv from an integer PID. One privileged shell sends SIGTERM, then SIGKILL after the Grace Period, and prints a marker saying which ended it, so each Kill shows one dialog.
 
 Protected Processes: PID 0, PID 1, Reaper's own PID, and names `launchd`, `kernel_task`, `WindowServer`, `loginwindow`. Changing this list needs an ADR.

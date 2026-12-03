@@ -90,3 +90,24 @@ export interface ProcessInfo {
 export function listProcesses(sort: ProcessSort, limit: number): Promise<ProcessInfo[]> {
   return invoke<ProcessInfo[]>("list_processes", { sort, limit });
 }
+
+// Shortcut
+
+/** Mirrors `ShortcutStatus` in src-tauri/src/shortcut.rs. */
+export interface ShortcutStatus {
+  /** Accelerator text, e.g. "alt+super+KeyK". */
+  shortcut: string;
+  /** As macOS menus write it, e.g. "⌥⌘K". */
+  label: string;
+  /** Why registering failed, or null when the shortcut works. */
+  error: string | null;
+}
+
+export function shortcutStatus(): Promise<ShortcutStatus> {
+  return invoke<ShortcutStatus>("shortcut_status");
+}
+
+/** Fired when registering the global shortcut fails, e.g. another app already uses it. */
+export function onShortcutFailed(handler: (status: ShortcutStatus) => void): Promise<UnlistenFn> {
+  return listen<ShortcutStatus>("shortcut-failed", (event) => handler(event.payload));
+}
