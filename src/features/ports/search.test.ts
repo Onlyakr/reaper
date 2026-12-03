@@ -3,7 +3,16 @@ import type { ListeningPort } from "@/lib/commands";
 import { searchPorts } from "./search";
 
 function port(value: number, processName: string, pid = 1): ListeningPort {
-  return { port: value, address: "*", pid, processName, user: "me", uid: 501 };
+  return {
+    port: value,
+    address: "*",
+    pid,
+    processName,
+    user: "me",
+    uid: 501,
+    access: "own",
+    protectedReason: null,
+  };
 }
 
 const PORTS = [

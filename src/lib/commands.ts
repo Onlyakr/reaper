@@ -36,8 +36,18 @@ export function onAppsChanged(handler: () => void): Promise<UnlistenFn> {
   return listen("apps-changed", handler);
 }
 
+// Kill
+
+/** Mirrors `Access` in src-tauri/src/kill_policy.rs: how a Process may be ended. */
+export type Access = "own" | "foreign" | "protected";
+
+export function killProcess(pid: number): Promise<EndOutcome> {
+  return invoke<EndOutcome>("kill_process", { pid });
+}
+
 // Ports
 
+/** Mirrors `ClassifiedPort` in src-tauri/src/ports.rs. */
 export interface ListeningPort {
   port: number;
   address: string;
@@ -45,6 +55,9 @@ export interface ListeningPort {
   processName: string;
   user: string | null;
   uid: number | null;
+  access: Access;
+  /** Set only when `access` is "protected". */
+  protectedReason: string | null;
 }
 
 export function listListeningPorts(): Promise<ListeningPort[]> {
