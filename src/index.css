@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* DESIGN.md tokens. Light values here, dark values in the media query below. */
+:root {
+  color-scheme: light dark;
+
+  --bg: transparent;
+  --surface: #ffffff99;
+  --fg: -apple-system-label;
+  --fg-muted: -apple-system-secondary-label;
+  --accent: AccentColor;
+  --accent-fg: AccentColorText;
+  --danger: #ff3b30;
+  --warning: #ff9500;
+  --border: #0000001a;
+  --fill: #0000000d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #1e1e1e99;
+    --danger: #ff453a;
+    --warning: #ff9f0a;
+    --border: #ffffff1a;
+    --fill: #ffffff14;
+  }
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-caption: 11px;
+  --text-caption--line-height: 14px;
+  --text-body: 13px;
+  --text-body--line-height: 16px;
+  --text-title: 15px;
+  --text-title--line-height: 20px;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-fg);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+
+  /* shadcn/ui semantic names, mapped onto the tokens above. */
+  --color-background: var(--surface);
+  --color-foreground: var(--fg);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-fg);
+  --color-secondary: var(--fill);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--fill);
+  --color-muted-foreground: var(--fg-muted);
+  --color-destructive: var(--danger);
+  --color-input: var(--border);
+  --color-ring: var(--accent);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 10px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    @apply font-sans text-body;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-bg text-fg;
+    cursor: default;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
