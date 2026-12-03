@@ -1,0 +1,64 @@
+# Reaper: Architecture
+
+## Stack
+
+| Layer      | Choice                                                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shell      | Tauri 2 (stable 2.x; Tauri 3 is alpha, do not upgrade yet). macOS 13+ on Apple Silicon                                                                                      |
+| UI         | React 19, TypeScript strict, Vite through Vite+ (`vp`), Tailwind v4, shadcn/ui on Base UI. Light and dark follow the system                                                  |
+| Tooling    | Vite+ (`vp`) on pnpm for the UI: `vp check` (format, lint, typecheck), `vp test` (Vitest). `cargo fmt`, `cargo clippy`, `cargo test` for Rust. Node 26 (`.node-version`)    |
+| Core       | Rust (edition 2024). AppKit through `objc2-app-kit` for Apps. `sysinfo` for Processes. `libc` for signals. `lsof` (ships with macOS) for Listening Ports. `thiserror` errors |
+| Elevation  | `/usr/bin/osascript` running `do shell script "kill -TERM <pid>" with administrator privileges` (ADR 0002)                                                                   |
+| Build      | `tauri build` to `Reaper.app`, ad-hoc signed, installed to `/Applications` by hand. GitHub Releases for tagged versions                                                      |
+| CI         | GitHub Actions on `macos-latest`: UI checks and tests, Rust fmt, clippy and tests, then a debug `tauri build`                                                                |
+
+Add packages with `vp add` and crates with `cargo add`. Every new dependency needs a reason in the pull request.
+
+## Architecture
+
+```
+┌──────────────── Reaper.app ────────────────┐
+│ WebView (React)          Rust core         │
+│  Apps tab   ──invoke──▶  commands          │
+│  Ports tab  ◀──result──    ├─ apps         │──▶ AppKit (NSWorkspace)
+│  Processes  ◀──event───    ├─ ports        │──▶ lsof
+│                            ├─ processes    │──▶ sysinfo
+│                            ├─ kill_policy  │   (pure)
+│                            └─ killer       │──▶ kill(2), osascript
+└────────────────────────────────────────────┘
+```
+
+- The UI only renders and calls commands. Every system call lives in Rust.
+- Tauri capabilities grant the UI the core window and event permissions plus our own commands. No `shell`, `fs` or `process` plugin permission reaches the UI.
+- A strict CSP with no remote origins; the app loads nothing from the network.
+
+## Commands and events
+
+| Name                   | In                         | Out                               |
+| ---------------------- | -------------------------- | --------------------------------- |
+| `list_apps`            |                            | `RunningApp[]`                    |
+| `quit_app`             | `pid`, `force`             | `EndOutcome`                      |
+| `list_listening_ports` |                            | `ListeningPort[]`                 |
+| `list_processes`       | `sort`, `limit`            | `ProcessInfo[]`                   |
+| `kill_process`         | `pid`                      | `EndOutcome`                      |
+| event `apps-changed`   |                            | fired on App launch and terminate |
+
+`EndOutcome` is a tagged union: `ended`, `endedAfterSigkill`, `refused { reason }`, `cancelled`, `failed { reason }`. TypeScript mirrors of these types live in one file in the UI; change both sides in the same commit.
+
+## Rust modules
+
+- `apps`: AppKit wrapper. Lists Apps with the regular activation policy, minus Finder and Reaper. Icons as PNG data URLs, cached by bundle id. Observes `NSWorkspace` launch and terminate notifications.
+- `ports`: runs `lsof -nP -iTCP -sTCP:LISTEN -F pcnLu` and hands stdout to `parse_lsof`, a pure function.
+- `processes`: `sysinfo` snapshot, refreshed twice for a CPU reading, sorted and limited.
+- `kill_policy`: pure `decide(target, current_uid, own_pid) -> Decision`.
+- `killer`: carries out a Decision. Grace Period 3 s, polling every 100 ms.
+
+Protected Processes: PID 0, PID 1, Reaper's own PID, and names `launchd`, `kernel_task`, `WindowServer`, `loginwindow`. Changing this list needs an ADR.
+
+## Repo layout
+
+```
+src/           React UI (Vite+)
+src-tauri/     Rust core and Tauri config
+docs/          PRD, technical design, conventions, plan, ADRs
+```

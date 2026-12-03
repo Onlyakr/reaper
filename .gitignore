@@ -1,0 +1,18 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+.env*
+
+# Rust and Tauri build output
+src-tauri/target/
+src-tauri/gen/
+
+# Editors and local agent state
+.vscode/
+.idea/
+.scratch/
+.claude/settings.local.json
+.claude/worktrees/
