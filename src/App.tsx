@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { AppsTab } from "@/features/apps/apps-tab";
 import { PortsTab } from "@/features/ports/ports-tab";
 import { ProcessesTab } from "@/features/processes/processes-tab";
+import { useShortcutFailure } from "@/features/settings/use-shortcut-failure";
 
 const TABS = [
   { value: "apps", label: "Apps" },
@@ -11,6 +12,8 @@ const TABS = [
 ] as const;
 
 export function App() {
+  useShortcutFailure();
+
   return (
     <Tabs defaultValue="apps" className="h-full gap-0">
       <header

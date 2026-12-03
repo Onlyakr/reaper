@@ -6,6 +6,7 @@ pub mod outcome;
 mod popover;
 mod ports;
 mod processes;
+mod shortcut;
 mod tray;
 
 use outcome::EndOutcome;
@@ -49,11 +50,15 @@ pub fn run() {
         .manage(apps::IconCache::default())
         .manage(processes::ProcessSampler::default())
         .manage(popover::Popover::default())
+        .manage(shortcut::ShortcutRegistry::default())
+        .plugin(shortcut::plugin())
         .setup(|app| {
             // Menu bar mode: no Dock icon, no app menu; the tray icon is the way in.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             tray::install(app.handle())?;
+            // A conflict is reported to the UI and the log; Reaper still runs from the tray.
+            let _ = shortcut::register(app.handle(), shortcut::DEFAULT_SHORTCUT);
             apps::observe_workspace(app.handle().clone());
             Ok(())
         })
@@ -72,7 +77,8 @@ pub fn run() {
             apps::quit_app,
             list_listening_ports,
             list_processes,
-            kill_process
+            kill_process,
+            shortcut::shortcut_status
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Reaper");

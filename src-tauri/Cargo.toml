@@ -23,6 +23,7 @@ objc2-foundation = "0.3.2"
 serde = { version = "1.0.229", features = ["derive"] }
 sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }
 tauri = { version = "2.13.0", features = ["macos-private-api", "tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2.4.1"
 thiserror = "2.0.21"
 
 [dev-dependencies]
