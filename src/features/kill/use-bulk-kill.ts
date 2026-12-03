@@ -4,6 +4,7 @@ import type { ConfirmRequest } from "@/components/confirm-dialog";
 import { PROCESS, countOf, nameList } from "@/features/bulk/summarize-outcomes";
 import { uniqueByPid, useBulkEnd } from "@/features/bulk/use-bulk-end";
 import { useSelection } from "@/features/bulk/use-selection";
+import { sigkillAfter, useGracePeriod } from "@/features/settings/use-grace-period";
 import { killProcess, type Access } from "@/lib/commands";
 
 export interface KillableRow {
@@ -24,6 +25,7 @@ export function useBulkKill(rows: readonly KillableRow[], onSettled: () => void)
   const { selected, toggle, clear } = useSelection(selectable);
   const { running, busy, run } = useBulkEnd();
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const graceSecs = useGracePeriod();
   const targets = useMemo(
     () => uniqueByPid(rows.filter((row) => selected.has(row.pid))),
     [rows, selected],
@@ -34,7 +36,7 @@ export function useBulkKill(rows: readonly KillableRow[], onSettled: () => void)
     const count = countOf(targets.length, PROCESS);
     setConfirm({
       title: `Kill ${count}?`,
-      description: `${nameList(targets.map((target) => target.name))} each get SIGTERM, then SIGKILL after 3 seconds.`,
+      description: `${nameList(targets.map((target) => target.name))} each get SIGTERM, then ${sigkillAfter(graceSecs)}.`,
       confirmLabel: `Kill ${count}`,
       tone: "danger",
       onConfirm: () => {
