@@ -50,16 +50,8 @@ export function ConfirmDialog({
         if (!open) onClose();
       }}
     >
-      {/* Focus starts on the safe Cancel; Return still confirms, as in a macOS alert. */}
-      <AlertDialogContent
-        size="sm"
-        initialFocus={cancelRef}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || event.repeat || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          confirm();
-        }}
-      >
+      {/* Focus starts on the safe Cancel, so Return cancels; Tab reaches the destructive action (Apple HIG for destructive alerts). */}
+      <AlertDialogContent size="sm" initialFocus={cancelRef}>
         <AlertDialogHeader>
           <AlertDialogTitle className="text-title">{shown?.title}</AlertDialogTitle>
           <AlertDialogDescription className="text-body">

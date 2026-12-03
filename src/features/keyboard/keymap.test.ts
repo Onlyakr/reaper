@@ -60,7 +60,7 @@ describe("commandFor", () => {
     expect(commandFor(press("Escape", { focus: "text" }))).toEqual({ kind: "escape" });
   });
 
-  test("a dialog keeps every key, so Esc cancels and Enter confirms there", () => {
+  test("a dialog keeps every key, so Esc cancels and Return presses the focused button", () => {
     expect(commandFor(press("Escape", { focus: "dialog" }))).toBeNull();
     expect(commandFor(press("Backspace", { ...cmd, focus: "dialog" }))).toBeNull();
   });
