@@ -7,6 +7,9 @@ import { listListeningPorts, type ListeningPort } from "@/lib/commands";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
 import { KillRowAction } from "@/features/kill/kill-row-action";
 import { killRequestFor, useKill } from "@/features/kill/use-kill";
+import { BulkKillControls } from "@/features/kill/bulk-kill-controls";
+import { canSelectForKill, useBulkKill } from "@/features/kill/use-bulk-kill";
+import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { searchPorts } from "./search";
 
 type LoadState =
@@ -39,6 +42,11 @@ export function PortsTab() {
   const visible = useMemo(() => searchPorts(ports, query), [ports, query]);
 
   const { confirming, killing, requestKill, cancel, kill } = useKill(refresh);
+  const killable = useMemo(
+    () => ports.map((port) => ({ pid: port.pid, name: port.processName, access: port.access })),
+    [ports],
+  );
+  const bulk = useBulkKill(killable, refresh);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
@@ -88,7 +96,9 @@ export function PortsTab() {
                 <PortRow
                   key={`${port.pid}-${port.address}-${port.port}`}
                   port={port}
-                  killing={killing.has(port.pid)}
+                  killing={killing.has(port.pid) || bulk.running.has(port.pid)}
+                  selected={bulk.selected.has(port.pid)}
+                  onToggle={() => bulk.toggle(port.pid)}
                   onKill={() => requestKill(killRequestFor({ ...port, name: port.processName }))}
                 />
               ))}
@@ -96,6 +106,7 @@ export function PortsTab() {
           </TooltipProvider>
         )}
       </div>
+      <BulkKillControls bulk={bulk} />
       <ConfirmKill request={confirming} onCancel={cancel} onConfirm={kill} />
     </div>
   );
@@ -104,15 +115,27 @@ export function PortsTab() {
 function PortRow({
   port,
   killing,
+  selected,
+  onToggle,
   onKill,
 }: {
   port: ListeningPort;
   killing: boolean;
+  selected: boolean;
+  onToggle: () => void;
   onKill: () => void;
 }) {
   const isProtected = port.access === "protected";
   return (
-    <li className="group flex h-9 items-center gap-3 border-b px-3 last:border-b-0">
+    <li
+      className={`group flex h-9 items-center gap-3 border-b px-3 last:border-b-0 ${selected ? "bg-accent/10" : ""}`}
+    >
+      <RowCheckbox
+        name={`${port.processName} on port ${port.port}`}
+        checked={selected}
+        selectable={canSelectForKill(port)}
+        onToggle={onToggle}
+      />
       <span
         className={`w-14 shrink-0 font-mono text-title font-medium tabular-nums ${isProtected ? "text-fg-muted" : ""}`}
       >

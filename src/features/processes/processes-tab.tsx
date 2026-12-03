@@ -6,6 +6,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
 import { KillRowAction } from "@/features/kill/kill-row-action";
 import { killRequestFor, useKill } from "@/features/kill/use-kill";
+import { BulkKillControls } from "@/features/kill/bulk-kill-controls";
+import { canSelectForKill, useBulkKill } from "@/features/kill/use-bulk-kill";
+import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import type { ProcessInfo, ProcessSort } from "@/lib/commands";
 import { formatCpu, formatMemory } from "./format";
 import { searchProcesses } from "./search";
@@ -30,6 +33,9 @@ export function ProcessesTab() {
     searching ? SEARCH_LIMIT : DEFAULT_LIMIT,
   );
   const { confirming, killing, requestKill, cancel, kill } = useKill(refresh);
+
+  const killable = useMemo(() => processes ?? [], [processes]);
+  const bulk = useBulkKill(killable, refresh);
 
   const visible = useMemo(
     () => (searching ? searchProcesses(processes ?? [], query) : (processes ?? [])),
@@ -86,7 +92,9 @@ export function ProcessesTab() {
                 <ProcessRow
                   key={process.pid}
                   process={process}
-                  killing={killing.has(process.pid)}
+                  killing={killing.has(process.pid) || bulk.running.has(process.pid)}
+                  selected={bulk.selected.has(process.pid)}
+                  onToggle={() => bulk.toggle(process.pid)}
                   onKill={() => requestKill(killRequestFor(process))}
                 />
               ))}
@@ -94,6 +102,7 @@ export function ProcessesTab() {
           </TooltipProvider>
         )}
       </div>
+      <BulkKillControls bulk={bulk} />
       <ConfirmKill request={confirming} onCancel={cancel} onConfirm={kill} />
     </div>
   );
@@ -139,16 +148,28 @@ function SortControl({
 function ProcessRow({
   process,
   killing,
+  selected,
+  onToggle,
   onKill,
 }: {
   process: ProcessInfo;
   killing: boolean;
+  selected: boolean;
+  onToggle: () => void;
   onKill: () => void;
 }) {
   const isProtected = process.access === "protected";
   const dimmed = isProtected ? "text-fg-muted" : "";
   return (
-    <li className="group flex h-9 items-center gap-3 border-b px-3 last:border-b-0">
+    <li
+      className={`group flex h-9 items-center gap-3 border-b px-3 last:border-b-0 ${selected ? "bg-accent/10" : ""}`}
+    >
+      <RowCheckbox
+        name={`${process.name} (PID ${process.pid})`}
+        checked={selected}
+        selectable={canSelectForKill(process)}
+        onToggle={onToggle}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className={`truncate text-body leading-tight ${dimmed}`}>{process.name}</span>
         <span className="truncate font-mono text-caption leading-tight text-fg-muted">

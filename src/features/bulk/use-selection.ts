@@ -1,0 +1,27 @@
+import { useCallback, useMemo, useState } from "react";
+
+/**
+ * Rows the user checked, by PID. Only PIDs still in `selectable` count, so a row that ends,
+ * leaves the list or stops being selectable drops out of the selection on its own.
+ */
+export function useSelection(selectable: readonly number[]) {
+  const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set());
+
+  const selected = useMemo<ReadonlySet<number>>(
+    () => new Set(selectable.filter((pid) => picked.has(pid))),
+    [picked, selectable],
+  );
+
+  const toggle = useCallback((pid: number) => {
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(pid)) next.delete(pid);
+      else next.add(pid);
+      return next;
+    });
+  }, []);
+
+  const clear = useCallback(() => setPicked(new Set()), []);
+
+  return { selected, toggle, clear };
+}
