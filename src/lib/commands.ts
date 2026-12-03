@@ -111,3 +111,40 @@ export function shortcutStatus(): Promise<ShortcutStatus> {
 export function onShortcutFailed(handler: (status: ShortcutStatus) => void): Promise<UnlistenFn> {
   return listen<ShortcutStatus>("shortcut-failed", (event) => handler(event.payload));
 }
+
+/** While true, pressing the global shortcut does not toggle the window (the recorder is listening). */
+export function setShortcutRecording(recording: boolean): Promise<void> {
+  return invoke<void>("set_shortcut_recording", { recording });
+}
+
+// Settings
+
+/** Mirrors `SettingsView` in src-tauri/src/settings.rs. */
+export interface Settings {
+  launchAtLogin: boolean;
+  shortcut: ShortcutStatus;
+  /** 1 to 10. */
+  gracePeriodSecs: number;
+}
+
+export function getSettings(): Promise<Settings> {
+  return invoke<Settings>("get_settings");
+}
+
+export function setLaunchAtLogin(enabled: boolean): Promise<Settings> {
+  return invoke<Settings>("set_launch_at_login", { enabled });
+}
+
+/** Registers `shortcut` (e.g. "alt+super+KeyK") and saves it; rejects with the reason on a conflict. */
+export function setShortcut(shortcut: string): Promise<Settings> {
+  return invoke<Settings>("set_shortcut", { shortcut });
+}
+
+export function setGracePeriod(secs: number): Promise<Settings> {
+  return invoke<Settings>("set_grace_period", { secs });
+}
+
+/** Fired when the tray menu's "Settings…" is chosen. */
+export function onOpenSettings(handler: () => void): Promise<UnlistenFn> {
+  return listen("open-settings", handler);
+}

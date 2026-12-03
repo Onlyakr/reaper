@@ -6,6 +6,7 @@ pub mod outcome;
 mod popover;
 mod ports;
 mod processes;
+mod settings;
 mod shortcut;
 mod tray;
 
@@ -36,7 +37,8 @@ async fn kill_process(app: tauri::AppHandle, pid: u32, elevate: bool) -> EndOutc
     tauri::async_runtime::spawn_blocking(move || {
         let popover = app.state::<popover::Popover>();
         let _admin_dialog = elevate.then(|| popover.hold_open());
-        killer::kill_process(pid, killer::GRACE_PERIOD, elevate)
+        let grace = app.state::<settings::SettingsStore>().get().grace_period();
+        killer::kill_process(pid, grace, elevate)
     })
     .await
     .unwrap_or_else(|error| EndOutcome::Failed {
@@ -52,13 +54,21 @@ pub fn run() {
         .manage(popover::Popover::default())
         .manage(shortcut::ShortcutRegistry::default())
         .plugin(shortcut::plugin())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .macos_launcher(tauri_plugin_autostart::MacosLauncher::LaunchAgent)
+                .build(),
+        )
         .setup(|app| {
+            let store = settings::SettingsStore::load(settings::store_path(app.handle())?);
+            let saved_shortcut = store.get().shortcut;
+            app.manage(store);
             // Menu bar mode: no Dock icon, no app menu; the tray icon is the way in.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             tray::install(app.handle())?;
             // A conflict is reported to the UI and the log; Reaper still runs from the tray.
-            let _ = shortcut::register(app.handle(), shortcut::DEFAULT_SHORTCUT);
+            let _ = shortcut::register(app.handle(), &saved_shortcut);
             apps::observe_workspace(app.handle().clone());
             Ok(())
         })
@@ -78,7 +88,12 @@ pub fn run() {
             list_listening_ports,
             list_processes,
             kill_process,
-            shortcut::shortcut_status
+            shortcut::shortcut_status,
+            shortcut::set_shortcut_recording,
+            settings::get_settings,
+            settings::set_launch_at_login,
+            settings::set_shortcut,
+            settings::set_grace_period
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Reaper");

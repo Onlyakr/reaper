@@ -1,0 +1,221 @@
+import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+
+import { BackIcon, Icon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import {
+  getSettings,
+  setGracePeriod,
+  setLaunchAtLogin,
+  setShortcut,
+  setShortcutRecording,
+  type Settings,
+} from "@/lib/commands";
+
+import { captureShortcut } from "./shortcut-keys";
+
+const DEFAULT_SHORTCUT = "alt+super+KeyK";
+
+type Recorder =
+  | { kind: "idle" }
+  | { kind: "listening"; label: string }
+  | { kind: "saving"; label: string };
+
+function firstValue(value: number | readonly number[]): number {
+  return typeof value === "number" ? value : (value[0] ?? 3);
+}
+
+function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex min-h-9 flex-col justify-center gap-1 px-3 py-2">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-body text-fg">{label}</span>
+        {children}
+      </div>
+      {hint}
+    </div>
+  );
+}
+
+export function SettingsView({ onClose }: { onClose: () => void }) {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [shortcutError, setShortcutError] = useState<string | null>(null);
+  const [recorder, setRecorder] = useState<Recorder>({ kind: "idle" });
+  const [grace, setGrace] = useState<number | null>(null);
+
+  useEffect(() => {
+    void getSettings().then(setSettings, (reason: unknown) => setError(String(reason)));
+  }, []);
+
+  useEffect(() => {
+    const listening = recorder.kind === "listening";
+    void setShortcutRecording(listening);
+    return () => {
+      if (listening) void setShortcutRecording(false);
+    };
+  }, [recorder.kind]);
+
+  const apply = useCallback((change: Promise<Settings>) => {
+    return change.then(
+      (next) => {
+        setSettings(next);
+        setError(null);
+      },
+      (reason: unknown) => setError(String(reason)),
+    );
+  }, []);
+
+  const saveShortcut = useCallback((accelerator: string, label: string) => {
+    setRecorder({ kind: "saving", label });
+    void setShortcut(accelerator)
+      .then(
+        (next) => {
+          setSettings(next);
+          setShortcutError(null);
+        },
+        (reason: unknown) => setShortcutError(String(reason)),
+      )
+      .finally(() => setRecorder({ kind: "idle" }));
+  }, []);
+
+  const onRecorderKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (recorder.kind !== "listening") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const captured = captureShortcut(event);
+    switch (captured.kind) {
+      case "pending":
+        setRecorder({ kind: "listening", label: captured.label });
+        break;
+      case "cancel":
+        setRecorder({ kind: "idle" });
+        break;
+      case "invalid":
+        setShortcutError(`${captured.label}: ${captured.reason}.`);
+        setRecorder({ kind: "listening", label: "" });
+        break;
+      case "shortcut":
+        saveShortcut(captured.accelerator, captured.label);
+        break;
+    }
+  };
+
+  const shortcutLabel =
+    recorder.kind === "idle" ? (settings?.shortcut.label ?? "") : recorder.label || "Type shortcut";
+  const shortcutProblem = shortcutError ?? settings?.shortcut.error ?? null;
+  const graceSecs = grace ?? settings?.gracePeriodSecs ?? 3;
+
+  return (
+    <div className="flex h-full flex-col">
+      <header data-tauri-drag-region className="flex h-13 shrink-0 items-center gap-2 px-3">
+        <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={onClose}>
+          <Icon icon={BackIcon} />
+        </Button>
+        <h1 className="text-title font-semibold text-fg">Settings</h1>
+      </header>
+      <div className="mx-3 mb-3 flex min-h-0 flex-col gap-2">
+        {error && (
+          <div
+            role="alert"
+            className="rounded-control border border-danger/40 px-3 py-2 text-body text-danger"
+          >
+            {error}
+          </div>
+        )}
+        <div className="divide-y divide-border rounded-panel border bg-surface">
+          <Row label="Open at login">
+            <Switch
+              aria-label="Open Reaper at login"
+              checked={settings?.launchAtLogin ?? false}
+              disabled={settings === null}
+              onCheckedChange={(checked) => void apply(setLaunchAtLogin(checked))}
+            />
+          </Row>
+          <Row
+            label="Shortcut"
+            hint={
+              shortcutProblem ? (
+                <p role="alert" className="text-caption text-danger">
+                  {shortcutProblem}
+                </p>
+              ) : recorder.kind === "listening" ? (
+                <p className="text-caption text-fg-muted">
+                  Press a key with ⌘, ⌥ or ⌃. Esc to cancel.
+                </p>
+              ) : null
+            }
+          >
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Shortcut ${shortcutLabel}. Press to record a new one`}
+                aria-pressed={recorder.kind === "listening"}
+                disabled={settings === null || recorder.kind === "saving"}
+                className="min-w-24 rounded-control text-body data-[listening]:border-accent"
+                data-listening={recorder.kind === "listening" ? "" : undefined}
+                onClick={() => {
+                  setShortcutError(null);
+                  setRecorder(
+                    recorder.kind === "listening"
+                      ? { kind: "idle" }
+                      : { kind: "listening", label: "" },
+                  );
+                }}
+                onKeyDown={onRecorderKeyDown}
+                onBlur={() => {
+                  if (recorder.kind === "listening") setRecorder({ kind: "idle" });
+                }}
+              >
+                {recorder.kind === "idle" ? (
+                  <Kbd className="bg-transparent text-body text-fg">{shortcutLabel}</Kbd>
+                ) : (
+                  <span className="text-fg-muted">{shortcutLabel}</span>
+                )}
+              </Button>
+              {settings !== null && settings.shortcut.shortcut !== DEFAULT_SHORTCUT && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-control text-body"
+                  onClick={() => saveShortcut(DEFAULT_SHORTCUT, "⌥⌘K")}
+                >
+                  Reset
+                </Button>
+              )}
+            </div>
+          </Row>
+          <Row
+            label="Grace Period"
+            hint={
+              <p className="text-caption text-fg-muted">
+                How long Kill waits after SIGTERM before it sends SIGKILL.
+              </p>
+            }
+          >
+            <div className="flex w-40 items-center gap-3">
+              <Slider
+                aria-label="Grace Period in seconds"
+                min={1}
+                max={10}
+                step={1}
+                value={[graceSecs]}
+                disabled={settings === null}
+                onValueChange={(value) => setGrace(firstValue(value))}
+                onValueCommitted={(value) => {
+                  void apply(setGracePeriod(firstValue(value))).finally(() => setGrace(null));
+                }}
+              />
+              <span className="w-8 shrink-0 text-right font-mono text-body text-fg">
+                {graceSecs} s
+              </span>
+            </div>
+          </Row>
+        </div>
+      </div>
+    </div>
+  );
+}
