@@ -1,4 +1,5 @@
 mod apps;
+pub mod outcome;
 mod ports;
 
 #[tauri::command]
