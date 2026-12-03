@@ -1,24 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Icon, LockIcon, ShieldWarningIcon } from "@/components/icons";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Icon, LockIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { killProcess, listListeningPorts, type ListeningPort } from "@/lib/commands";
 import { toastOutcome } from "@/lib/toast-outcome";
+import { ConfirmKill, KillButton, type KillRequest } from "@/features/kill/kill-confirm";
 import { searchPorts } from "./search";
-
-const NEEDS_ELEVATION = "Ending a Foreign Process needs Elevation, which arrives in v2.";
 
 type LoadState =
   | { status: "loading" }
@@ -28,7 +17,7 @@ type LoadState =
 export function PortsTab() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [query, setQuery] = useState("");
-  const [confirming, setConfirming] = useState<ListeningPort | null>(null);
+  const [confirming, setConfirming] = useState<KillRequest | null>(null);
   const [killing, setKilling] = useState<ReadonlySet<number>>(new Set());
 
   const refresh = useCallback(() => {
@@ -52,14 +41,13 @@ export function PortsTab() {
   const visible = useMemo(() => searchPorts(ports, query), [ports, query]);
 
   const kill = useCallback(
-    (target: ListeningPort) => {
-      const { pid, processName } = target;
+    ({ pid, name, elevate }: KillRequest) => {
       setConfirming(null);
       setKilling((current) => new Set(current).add(pid));
-      void killProcess(pid)
+      void killProcess(pid, elevate)
         .catch((error: unknown) => ({ kind: "failed" as const, reason: String(error) }))
         .then((outcome) => {
-          toastOutcome("Kill", processName, pid, outcome);
+          toastOutcome("Kill", name, pid, outcome);
           setKilling((current) => {
             const next = new Set(current);
             next.delete(pid);
@@ -120,14 +108,21 @@ export function PortsTab() {
                   key={`${port.pid}-${port.address}-${port.port}`}
                   port={port}
                   killing={killing.has(port.pid)}
-                  onKill={() => setConfirming(port)}
+                  onKill={() =>
+                    setConfirming({
+                      pid: port.pid,
+                      name: port.processName,
+                      user: port.user,
+                      elevate: port.access === "foreign",
+                    })
+                  }
                 />
               ))}
             </ul>
           </TooltipProvider>
         )}
       </div>
-      <ConfirmKill target={confirming} onCancel={() => setConfirming(null)} onConfirm={kill} />
+      <ConfirmKill request={confirming} onCancel={() => setConfirming(null)} onConfirm={kill} />
     </div>
   );
 }
@@ -182,26 +177,15 @@ function RowAction({
         />
       );
     case "foreign":
-      return (
-        <StatusHint
-          icon={ShieldWarningIcon}
-          label="Elevation in v2"
-          reason={NEEDS_ELEVATION}
-          className="text-warning"
-        />
-      );
     case "own":
       return (
-        <Button
-          variant="ghost"
-          size="xs"
-          disabled={killing}
-          onClick={onKill}
-          aria-label={`Kill ${port.processName} (PID ${port.pid})`}
-          className={`shrink-0 rounded-control text-caption text-danger hover:bg-danger/10 hover:text-danger focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 ${killing ? "opacity-100" : "opacity-0"}`}
-        >
-          {killing ? "Killing…" : "Kill"}
-        </Button>
+        <KillButton
+          name={port.processName}
+          pid={port.pid}
+          elevate={port.access === "foreign"}
+          killing={killing}
+          onKill={onKill}
+        />
       );
   }
 }
@@ -230,47 +214,5 @@ function StatusHint({
         {reason}
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-function ConfirmKill({
-  target,
-  onCancel,
-  onConfirm,
-}: {
-  target: ListeningPort | null;
-  onCancel: () => void;
-  onConfirm: (target: ListeningPort) => void;
-}) {
-  return (
-    <AlertDialog
-      open={target !== null}
-      onOpenChange={(open) => {
-        if (!open) onCancel();
-      }}
-    >
-      <AlertDialogContent size="sm">
-        <AlertDialogHeader>
-          <AlertDialogTitle className="text-title">
-            Kill {target?.processName} (PID {target?.pid})?
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-body">
-            It gets SIGTERM, then SIGKILL after 3 seconds.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel size="sm">Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            size="sm"
-            className="bg-danger text-white hover:bg-danger/90"
-            onClick={() => {
-              if (target) onConfirm(target);
-            }}
-          >
-            Kill
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }

@@ -1,4 +1,5 @@
 mod apps;
+pub mod elevation;
 pub mod kill_policy;
 pub mod killer;
 pub mod outcome;
@@ -11,14 +12,17 @@ async fn list_listening_ports() -> Result<Vec<ports::ClassifiedPort>, String> {
     ports::list_listening_ports().map_err(|error| error.to_string())
 }
 
-/// Only the PID crosses from the UI; name, owner and policy are looked up here.
+/// Only the PID crosses from the UI; name, owner and policy are looked up here. `elevate`
+/// allows the macOS admin dialog for a Foreign Process; it never bypasses the Kill policy.
 #[tauri::command]
-async fn kill_process(pid: u32) -> EndOutcome {
-    tauri::async_runtime::spawn_blocking(move || killer::kill_process(pid, killer::GRACE_PERIOD))
-        .await
-        .unwrap_or_else(|error| EndOutcome::Failed {
-            reason: error.to_string(),
-        })
+async fn kill_process(pid: u32, elevate: bool) -> EndOutcome {
+    tauri::async_runtime::spawn_blocking(move || {
+        killer::kill_process(pid, killer::GRACE_PERIOD, elevate)
+    })
+    .await
+    .unwrap_or_else(|error| EndOutcome::Failed {
+        reason: error.to_string(),
+    })
 }
 
 pub fn run() {

@@ -2,6 +2,7 @@ use std::ffi::{c_char, c_int, c_void};
 use std::mem;
 use std::time::Duration;
 
+use crate::elevation::{self, ElevatedRun, Elevator, OsascriptElevator};
 use crate::kill_policy::{self, Decision, KillTarget};
 use crate::outcome::EndOutcome;
 
@@ -9,7 +10,7 @@ pub const GRACE_PERIOD: Duration = Duration::from_secs(3);
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 /// SIGKILL cannot be caught, but a Process stuck in the kernel can take a moment to go.
 const AFTER_SIGKILL_WAIT: Duration = Duration::from_secs(1);
-const NEEDS_ELEVATION: &str = "Ending a Foreign Process needs Elevation, which arrives in v2.";
+const NEEDS_ELEVATION: &str = "it belongs to another user. Use Kill as admin";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Signal {
@@ -76,9 +77,10 @@ impl Signals for SystemSignals {
     }
 }
 
-/// Looks up a Process and ends it if the Kill policy allows. Blocks for up to the Grace Period
-/// plus a second, so call it off the main thread.
-pub fn kill_process(pid: u32, grace: Duration) -> EndOutcome {
+/// Looks up a Process and ends it if the Kill policy allows. A Foreign Process is ended only
+/// with `elevate`, through the macOS admin dialog. Blocks for up to the Grace Period plus a
+/// second (plus however long the dialog stays open), so call it off the main thread.
+pub fn kill_process(pid: u32, grace: Duration, elevate: bool) -> EndOutcome {
     let Ok(raw_pid) = i32::try_from(pid) else {
         return failed(KillError::InvalidPid(pid));
     };
@@ -99,19 +101,25 @@ pub fn kill_process(pid: u32, grace: Duration) -> EndOutcome {
             }
         }
     };
-    carry_out(decision, raw_pid, grace, &SystemSignals)
+    let elevator = elevate.then_some(&OsascriptElevator as &dyn Elevator);
+    carry_out(decision, raw_pid, grace, &SystemSignals, elevator)
 }
 
+/// `elevator` is `None` unless the user chose Kill as admin, so a plain Kill never opens a dialog.
 pub fn carry_out(
     decision: Decision,
     pid: i32,
     grace: Duration,
     signals: &impl Signals,
+    elevator: Option<&dyn Elevator>,
 ) -> EndOutcome {
     match decision {
         Decision::Refuse { reason } => EndOutcome::Refused { reason },
-        Decision::NeedsElevation => EndOutcome::Refused {
-            reason: NEEDS_ELEVATION.into(),
+        Decision::NeedsElevation => match elevator {
+            Some(elevator) => end_with_elevation(pid, grace, signals, elevator),
+            None => EndOutcome::Refused {
+                reason: NEEDS_ELEVATION.into(),
+            },
         },
         Decision::KillDirectly if pid <= 1 => failed(KillError::InvalidPid(pid.unsigned_abs())),
         Decision::KillDirectly => end_directly(pid, grace, signals),
@@ -132,6 +140,46 @@ fn end_directly(pid: i32, grace: Duration, signals: &impl Signals) -> EndOutcome
     }
     if wait_for_exit(pid, AFTER_SIGKILL_WAIT, signals) {
         EndOutcome::EndedAfterSigkill
+    } else {
+        failed(KillError::StillRunning)
+    }
+}
+
+fn end_with_elevation(
+    pid: i32,
+    grace: Duration,
+    signals: &impl Signals,
+    elevator: &dyn Elevator,
+) -> EndOutcome {
+    let argv = match u32::try_from(pid)
+        .map_err(|_| elevation::InvalidPid(pid.unsigned_abs()))
+        .and_then(|pid| elevation::elevation_argv(pid, grace))
+    {
+        Ok(argv) => argv,
+        Err(error) => {
+            return EndOutcome::Failed {
+                reason: error.to_string(),
+            };
+        }
+    };
+    let output = match elevator.run(&argv) {
+        Ok(output) => output,
+        Err(error) => {
+            return EndOutcome::Failed {
+                reason: format!("could not open the admin dialog: {error}"),
+            };
+        }
+    };
+    let ended = match elevation::read_output(&output) {
+        ElevatedRun::Ended => EndOutcome::Ended,
+        ElevatedRun::EndedAfterSigkill => EndOutcome::EndedAfterSigkill,
+        ElevatedRun::Cancelled => return EndOutcome::Cancelled,
+        ElevatedRun::AlreadyEnded => return failed(KillError::AlreadyEnded),
+        ElevatedRun::Failed(reason) => return EndOutcome::Failed { reason },
+    };
+    // Trust the kernel, not the script: confirm the Process is gone, as the direct path does.
+    if wait_for_exit(pid, AFTER_SIGKILL_WAIT, signals) {
+        ended
     } else {
         failed(KillError::StillRunning)
     }
@@ -299,7 +347,7 @@ mod tests {
     }
 
     fn kill(fake: &FakeProcess) -> EndOutcome {
-        carry_out(Decision::KillDirectly, PID, GRACE_PERIOD, fake)
+        carry_out(Decision::KillDirectly, PID, GRACE_PERIOD, fake, None)
     }
 
     #[test]
@@ -332,7 +380,7 @@ mod tests {
         };
         let grace = Duration::from_millis(300);
         assert_eq!(
-            carry_out(Decision::KillDirectly, PID, grace, &fake),
+            carry_out(Decision::KillDirectly, PID, grace, &fake, None),
             EndOutcome::EndedAfterSigkill
         );
         assert_eq!(fake.slept.get(), grace);
@@ -401,14 +449,15 @@ mod tests {
                 },
                 PID,
                 GRACE_PERIOD,
-                &fake
+                &fake,
+                None
             ),
             EndOutcome::Refused {
                 reason: "Protected".into()
             }
         );
         assert_eq!(
-            carry_out(Decision::NeedsElevation, PID, GRACE_PERIOD, &fake),
+            carry_out(Decision::NeedsElevation, PID, GRACE_PERIOD, &fake, None),
             EndOutcome::Refused {
                 reason: NEEDS_ELEVATION.into()
             }
@@ -421,17 +470,167 @@ mod tests {
         let fake = FakeProcess::new();
         for pid in [-1, 0, 1] {
             assert!(matches!(
-                carry_out(Decision::KillDirectly, pid, GRACE_PERIOD, &fake),
+                carry_out(Decision::KillDirectly, pid, GRACE_PERIOD, &fake, None),
                 EndOutcome::Failed { .. }
             ));
         }
         assert!(fake.sent.borrow().is_empty());
     }
 
+    /// Records every argv it is asked to run and answers with a canned osascript result.
+    struct FakeElevator {
+        output: std::io::Result<elevation::ScriptOutput>,
+        runs: RefCell<Vec<Vec<String>>>,
+    }
+
+    impl FakeElevator {
+        fn answering(success: bool, stdout: &str, stderr: &str) -> Self {
+            Self {
+                output: Ok(elevation::ScriptOutput {
+                    success,
+                    stdout: stdout.into(),
+                    stderr: stderr.into(),
+                }),
+                runs: RefCell::new(Vec::new()),
+            }
+        }
+    }
+
+    impl Elevator for FakeElevator {
+        fn run(&self, argv: &[String]) -> std::io::Result<elevation::ScriptOutput> {
+            self.runs.borrow_mut().push(argv.to_vec());
+            match &self.output {
+                Ok(output) => Ok(output.clone()),
+                Err(error) => Err(std::io::Error::new(error.kind(), error.to_string())),
+            }
+        }
+    }
+
+    /// A Process the admin script already ended.
+    fn gone() -> FakeProcess {
+        FakeProcess {
+            sent: RefCell::new(vec![Signal::Term]),
+            ..FakeProcess::new()
+        }
+    }
+
+    fn elevate(fake: &FakeProcess, elevator: &FakeElevator) -> EndOutcome {
+        carry_out(
+            Decision::NeedsElevation,
+            PID,
+            GRACE_PERIOD,
+            fake,
+            Some(elevator),
+        )
+    }
+
+    #[test]
+    fn elevation_runs_the_built_argv_once() {
+        let elevator = FakeElevator::answering(true, "reaper:ended\n", "");
+        assert_eq!(elevate(&gone(), &elevator), EndOutcome::Ended);
+        assert_eq!(
+            *elevator.runs.borrow(),
+            vec![elevation::elevation_argv(PID as u32, GRACE_PERIOD).unwrap()]
+        );
+    }
+
+    #[test]
+    fn elevation_reports_sigkill_from_the_script() {
+        let elevator = FakeElevator::answering(true, "reaper:sigkill\n", "");
+        assert_eq!(elevate(&gone(), &elevator), EndOutcome::EndedAfterSigkill);
+    }
+
+    #[test]
+    fn cancelling_the_admin_dialog_reports_cancelled() {
+        let elevator =
+            FakeElevator::answering(false, "", "0:110: execution error: User canceled. (-128)");
+        let fake = FakeProcess::new();
+        assert_eq!(elevate(&fake, &elevator), EndOutcome::Cancelled);
+        assert!(fake.sent.borrow().is_empty());
+    }
+
+    #[test]
+    fn elevation_failures_report_failed() {
+        let elevator = FakeElevator::answering(false, "", "execution error: boom (1)");
+        assert_eq!(
+            elevate(&gone(), &elevator),
+            EndOutcome::Failed {
+                reason: "execution error: boom (1)".into()
+            }
+        );
+        let missing = FakeElevator {
+            output: Err(std::io::Error::from(std::io::ErrorKind::NotFound)),
+            runs: RefCell::new(Vec::new()),
+        };
+        assert!(matches!(
+            elevate(&gone(), &missing),
+            EndOutcome::Failed { reason } if reason.starts_with("could not open the admin dialog")
+        ));
+    }
+
+    #[test]
+    fn elevation_checks_the_process_is_really_gone() {
+        let elevator = FakeElevator::answering(true, "reaper:ended\n", "");
+        let still_there = FakeProcess::new();
+        assert_eq!(
+            elevate(&still_there, &elevator),
+            EndOutcome::Failed {
+                reason: "it is still running after SIGKILL".into()
+            }
+        );
+    }
+
+    #[test]
+    fn protected_process_never_reaches_elevation() {
+        let elevator = FakeElevator::answering(true, "reaper:ended\n", "");
+        let fake = FakeProcess::new();
+        let me = 501;
+        for target in [
+            KillTarget {
+                pid: 1,
+                name: "launchd".into(),
+                uid: Some(0),
+            },
+            KillTarget {
+                pid: 300,
+                name: "WindowServer".into(),
+                uid: Some(88),
+            },
+            KillTarget {
+                pid: 400,
+                name: "loginwindow".into(),
+                uid: None,
+            },
+        ] {
+            let decision = kill_policy::decide(&target, me, 4242);
+            let outcome = carry_out(
+                decision,
+                target.pid as i32,
+                GRACE_PERIOD,
+                &fake,
+                Some(&elevator),
+            );
+            assert!(matches!(outcome, EndOutcome::Refused { .. }));
+        }
+        assert!(elevator.runs.borrow().is_empty());
+        assert!(fake.sent.borrow().is_empty());
+    }
+
+    #[test]
+    fn foreign_process_without_elevate_opens_no_dialog() {
+        let fake = FakeProcess::new();
+        assert_eq!(
+            carry_out(Decision::NeedsElevation, PID, GRACE_PERIOD, &fake, None),
+            EndOutcome::Refused {
+                reason: NEEDS_ELEVATION.into()
+            }
+        );
+    }
+
     #[test]
     fn rejects_pids_that_do_not_fit_kill() {
         assert_eq!(
-            kill_process(u32::MAX, GRACE_PERIOD),
+            kill_process(u32::MAX, GRACE_PERIOD, false),
             EndOutcome::Failed {
                 reason: format!("{} is not a valid PID", u32::MAX)
             }
@@ -441,11 +640,11 @@ mod tests {
     #[test]
     fn refuses_pid_1_and_itself_for_real() {
         assert!(matches!(
-            kill_process(1, GRACE_PERIOD),
+            kill_process(1, GRACE_PERIOD, false),
             EndOutcome::Refused { .. }
         ));
         assert!(matches!(
-            kill_process(std::process::id(), GRACE_PERIOD),
+            kill_process(std::process::id(), GRACE_PERIOD, false),
             EndOutcome::Refused { .. }
         ));
     }
@@ -469,7 +668,7 @@ mod tests {
     #[test]
     fn kills_a_real_child_with_sigterm() {
         let mut child = Command::new("/bin/sleep").arg("60").spawn().unwrap();
-        let outcome = kill_process(child.id(), GRACE_PERIOD);
+        let outcome = kill_process(child.id(), GRACE_PERIOD, false);
         let _ = child.wait();
         assert_eq!(outcome, EndOutcome::Ended);
     }
@@ -482,7 +681,7 @@ mod tests {
             .spawn()
             .unwrap();
         std::thread::sleep(Duration::from_millis(200));
-        let outcome = kill_process(child.id(), Duration::from_millis(300));
+        let outcome = kill_process(child.id(), Duration::from_millis(300), false);
         let _ = child.wait();
         assert_eq!(outcome, EndOutcome::EndedAfterSigkill);
     }

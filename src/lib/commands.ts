@@ -41,8 +41,9 @@ export function onAppsChanged(handler: () => void): Promise<UnlistenFn> {
 /** Mirrors `Access` in src-tauri/src/kill_policy.rs: how a Process may be ended. */
 export type Access = "own" | "foreign" | "protected";
 
-export function killProcess(pid: number): Promise<EndOutcome> {
-  return invoke<EndOutcome>("kill_process", { pid });
+/** Kill a Process. With `elevate`, a Foreign Process is ended through the macOS admin dialog. */
+export function killProcess(pid: number, elevate: boolean): Promise<EndOutcome> {
+  return invoke<EndOutcome>("kill_process", { pid, elevate });
 }
 
 // Ports
