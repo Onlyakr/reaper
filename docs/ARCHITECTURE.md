@@ -2,15 +2,15 @@
 
 ## Stack
 
-| Layer      | Choice                                                                                                                                                                       |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shell      | Tauri 2 (stable 2.x; Tauri 3 is alpha, do not upgrade yet). macOS 13+ on Apple Silicon                                                                                      |
-| UI         | React 19, TypeScript strict, Vite through Vite+ (`vp`), Tailwind v4, shadcn/ui on Base UI. Light and dark follow the system                                                  |
-| Tooling    | Vite+ (`vp`) on pnpm for the UI: `vp check` (format, lint, typecheck), `vp test` (Vitest). `cargo fmt`, `cargo clippy`, `cargo test` for Rust. Node 26 (`.node-version`)    |
-| Core       | Rust (edition 2024). AppKit through `objc2-app-kit` for Apps. `sysinfo` for Processes. `libc` for signals. `lsof` (ships with macOS) for Listening Ports. `thiserror` errors |
-| Elevation  | `/usr/bin/osascript` running `do shell script "kill -TERM <pid>" with administrator privileges` (ADR 0002)                                                                   |
-| Build      | `tauri build` to `Reaper.app`, ad-hoc signed, installed to `/Applications` by hand. GitHub Releases for tagged versions                                                      |
-| CI         | GitHub Actions on `macos-latest`: UI checks and tests, Rust fmt, clippy and tests, then a debug `tauri build`                                                                |
+| Layer     | Choice                                                                                                                                                                       |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shell     | Tauri 2 (stable 2.x; Tauri 3 is alpha, do not upgrade yet). macOS 13+ on Apple Silicon                                                                                       |
+| UI        | React 19, TypeScript strict, Vite through Vite+ (`vp`), Tailwind v4, shadcn/ui on Base UI. Light and dark follow the system                                                  |
+| Tooling   | Vite+ (`vp`) on pnpm for the UI: `vp check` (format, lint, typecheck), `vp test` (Vitest). `cargo fmt`, `cargo clippy`, `cargo test` for Rust. Node 26 (`.node-version`)     |
+| Core      | Rust (edition 2024). AppKit through `objc2-app-kit` for Apps. `sysinfo` for Processes. `libc` for signals. `lsof` (ships with macOS) for Listening Ports. `thiserror` errors |
+| Elevation | `/usr/bin/osascript` running `do shell script "kill -TERM <pid>" with administrator privileges` (ADR 0002)                                                                   |
+| Build     | `tauri build` to `Reaper.app`, ad-hoc signed, installed to `/Applications` by hand. GitHub Releases for tagged versions                                                      |
+| CI        | GitHub Actions on `macos-latest`: UI checks and tests, Rust fmt, clippy and tests, then a debug `tauri build`                                                                |
 
 Add packages with `vp add` and crates with `cargo add`. Every new dependency needs a reason in the pull request.
 
@@ -34,14 +34,14 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 
 ## Commands and events
 
-| Name                   | In                         | Out                               |
-| ---------------------- | -------------------------- | --------------------------------- |
-| `list_apps`            |                            | `RunningApp[]`                    |
-| `quit_app`             | `pid`, `force`             | `EndOutcome`                      |
-| `list_listening_ports` |                            | `ListeningPort[]`                 |
-| `list_processes`       | `sort`, `limit`            | `ProcessInfo[]`                   |
-| `kill_process`         | `pid`                      | `EndOutcome`                      |
-| event `apps-changed`   |                            | fired on App launch and terminate |
+| Name                   | In              | Out                               |
+| ---------------------- | --------------- | --------------------------------- |
+| `list_apps`            |                 | `RunningApp[]`                    |
+| `quit_app`             | `pid`, `force`  | `EndOutcome`                      |
+| `list_listening_ports` |                 | `ListeningPort[]`                 |
+| `list_processes`       | `sort`, `limit` | `ProcessInfo[]`                   |
+| `kill_process`         | `pid`           | `EndOutcome`                      |
+| event `apps-changed`   |                 | fired on App launch and terminate |
 
 `EndOutcome` is a tagged union: `ended`, `endedAfterSigkill`, `refused { reason }`, `cancelled`, `failed { reason }`. TypeScript mirrors of these types live in one file in the UI; change both sides in the same commit.
 
