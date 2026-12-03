@@ -3,10 +3,13 @@ pub mod elevation;
 pub mod kill_policy;
 pub mod killer;
 pub mod outcome;
+mod popover;
 mod ports;
 mod processes;
+mod tray;
 
 use outcome::EndOutcome;
+use tauri::{Manager, WindowEvent};
 
 #[tauri::command]
 async fn list_listening_ports() -> Result<Vec<ports::ClassifiedPort>, String> {
@@ -28,8 +31,10 @@ async fn list_processes(
 /// Only the PID crosses from the UI; name, owner and policy are looked up here. `elevate`
 /// allows the macOS admin dialog for a Foreign Process; it never bypasses the Kill policy.
 #[tauri::command]
-async fn kill_process(pid: u32, elevate: bool) -> EndOutcome {
+async fn kill_process(app: tauri::AppHandle, pid: u32, elevate: bool) -> EndOutcome {
     tauri::async_runtime::spawn_blocking(move || {
+        let popover = app.state::<popover::Popover>();
+        let _admin_dialog = elevate.then(|| popover.hold_open());
         killer::kill_process(pid, killer::GRACE_PERIOD, elevate)
     })
     .await
@@ -43,9 +48,24 @@ pub fn run() {
     tauri::Builder::default()
         .manage(apps::IconCache::default())
         .manage(processes::ProcessSampler::default())
+        .manage(popover::Popover::default())
         .setup(|app| {
+            // Menu bar mode: no Dock icon, no app menu; the tray icon is the way in.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            tray::install(app.handle())?;
             apps::observe_workspace(app.handle().clone());
             Ok(())
+        })
+        .on_window_event(|window, event| match event {
+            WindowEvent::Focused(focused) if window.label() == popover::MAIN_WINDOW => {
+                popover::on_focus_changed(window.app_handle(), *focused);
+            }
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                popover::hide(window.app_handle());
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             apps::list_apps,

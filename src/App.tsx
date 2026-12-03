@@ -15,7 +15,7 @@ export function App() {
     <Tabs defaultValue="apps" className="h-full gap-0">
       <header
         data-tauri-drag-region
-        className="flex h-13 shrink-0 items-center justify-center pl-18 pr-4"
+        className="flex h-13 shrink-0 items-center justify-center px-4"
       >
         <TabsList className="w-full max-w-64">
           {TABS.map((tab) => (
