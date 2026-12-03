@@ -16,21 +16,21 @@ Build with the `apple-design`, `emil-design-eng` and `shadcn` skills. Add motion
 
 Defined once as CSS variables in Tailwind v4 `@theme`, with dark values under `prefers-color-scheme: dark`.
 
-| Token                       | Light / Dark                       | Use                                    |
-| --------------------------- | ---------------------------------- | -------------------------------------- |
-| `--font-sans`               | `-apple-system`, SF Pro            | All text                               |
-| `--font-mono`               | `ui-monospace`, SF Mono            | PIDs, ports                            |
-| text sizes                  | 11 / 13 / 15 px                    | caption / body (default) / title       |
-| `--color-bg`                | transparent over window material   | Window                                 |
-| `--color-surface`           | `#ffffff99` / `#1e1e1e99`          | Lists, fields                          |
-| `--color-fg`, `--color-fg-muted` | system label / secondary label | Text                                   |
-| `--color-accent`            | CSS `AccentColor` (user's accent)  | Focus, selection, primary action       |
-| `--color-danger`            | `#ff3b30` / `#ff453a`              | Kill, Force Quit, failure              |
-| `--color-warning`           | `#ff9500` / `#ff9f0a`              | Needs Elevation                        |
-| `--color-border`            | `#0000001a` / `#ffffff1a`          | Separators                             |
-| spacing                     | 4 px grid                          | Row padding 8 × 12                     |
-| row height                  | 36 px (App rows 40 px with icon)   | Lists                                  |
-| radius                      | 6 px controls, 10 px panels        |                                        |
+| Token                            | Light / Dark                      | Use                              |
+| -------------------------------- | --------------------------------- | -------------------------------- |
+| `--font-sans`                    | `-apple-system`, SF Pro           | All text                         |
+| `--font-mono`                    | `ui-monospace`, SF Mono           | PIDs, ports                      |
+| text sizes                       | 11 / 13 / 15 px                   | caption / body (default) / title |
+| `--color-bg`                     | transparent over window material  | Window                           |
+| `--color-surface`                | `#ffffff99` / `#1e1e1e99`         | Lists, fields                    |
+| `--color-fg`, `--color-fg-muted` | system label / secondary label    | Text                             |
+| `--color-accent`                 | CSS `AccentColor` (user's accent) | Focus, selection, primary action |
+| `--color-danger`                 | `#ff3b30` / `#ff453a`             | Kill, Force Quit, failure        |
+| `--color-warning`                | `#ff9500` / `#ff9f0a`             | Needs Elevation                  |
+| `--color-border`                 | `#0000001a` / `#ffffff1a`         | Separators                       |
+| spacing                          | 4 px grid                         | Row padding 8 × 12               |
+| row height                       | 36 px (App rows 40 px with icon)  | Lists                            |
+| radius                           | 6 px controls, 10 px panels       |                                  |
 
 ## Components
 

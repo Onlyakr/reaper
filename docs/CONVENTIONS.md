@@ -44,3 +44,5 @@ Test names say the behavior: `refuses_launchd`, `parses_ipv6_listener`.
 ## Before a pull request
 
 Run the full check (`ready` script, added with the scaffold): UI format, lint, typecheck and tests, then `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`. CI runs the same.
+
+The pre-commit hook runs `vp staged`: it formats and lints staged files and runs `rustfmt` on staged Rust. `vp install` installs it.
