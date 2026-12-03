@@ -1,17 +1,49 @@
 import { useState } from "react";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { RunningApp } from "@/lib/commands";
+import { quitApp, type RunningApp } from "@/lib/commands";
+import { toastOutcome } from "@/lib/toast-outcome";
 
 import { filterApps } from "./filter-apps";
 import { useRunningApps } from "./use-running-apps";
 
 export function AppsTab() {
-  const { apps, error, showSkeleton, refresh } = useRunningApps();
+  const { apps, error, showSkeleton, refresh, removeApp } = useRunningApps();
   const [query, setQuery] = useState("");
+  const [pending, setPending] = useState<ReadonlySet<number>>(new Set());
+  // The target outlives `forceOpen` so the dialog keeps its title while it fades out.
+  const [forceTarget, setForceTarget] = useState<RunningApp | null>(null);
+  const [forceOpen, setForceOpen] = useState(false);
   const visible = apps ? filterApps(apps, query) : [];
+
+  const end = (app: RunningApp, force: boolean) => {
+    setPending((current) => new Set(current).add(app.pid));
+    void quitApp(app.pid, force)
+      .catch((reason: unknown) => ({ kind: "failed" as const, reason: String(reason) }))
+      .then((outcome) => {
+        toastOutcome(force ? "Force Quit" : "Quit", app.name, app.pid, outcome);
+        if (outcome.kind === "ended") removeApp(app.pid);
+      })
+      .finally(() => {
+        setPending((current) => {
+          const next = new Set(current);
+          next.delete(app.pid);
+          return next;
+        });
+      });
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
@@ -49,18 +81,43 @@ export function AppsTab() {
         {visible.length > 0 && (
           <ul aria-label="Running Apps">
             {visible.map((app) => (
-              <AppRow key={app.pid} app={app} />
+              <AppRow
+                key={app.pid}
+                app={app}
+                pending={pending.has(app.pid)}
+                onQuit={() => end(app, false)}
+                onForceQuit={() => {
+                  setForceTarget(app);
+                  setForceOpen(true);
+                }}
+              />
             ))}
           </ul>
         )}
       </div>
+      <ForceQuitDialog
+        app={forceTarget}
+        open={forceOpen}
+        onCancel={() => setForceOpen(false)}
+        onConfirm={(app) => {
+          setForceOpen(false);
+          end(app, true);
+        }}
+      />
     </div>
   );
 }
 
-function AppRow({ app }: { app: RunningApp }) {
+interface AppRowProps {
+  app: RunningApp;
+  pending: boolean;
+  onQuit: () => void;
+  onForceQuit: () => void;
+}
+
+function AppRow({ app, pending, onQuit, onForceQuit }: AppRowProps) {
   return (
-    <li className="flex h-10 items-center gap-2.5 border-b px-3 last:border-b-0">
+    <li className="group flex h-10 items-center gap-2.5 border-b px-3 last:border-b-0">
       <AppIcon app={app} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
@@ -76,7 +133,70 @@ function AppRow({ app }: { app: RunningApp }) {
         </div>
         <div className="font-mono text-caption text-fg-muted">PID {app.pid}</div>
       </div>
+      <div
+        className={
+          pending
+            ? "flex shrink-0 items-center gap-1"
+            : "flex shrink-0 items-center gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+        }
+      >
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={pending}
+          onClick={onForceQuit}
+          aria-label={`Force Quit ${app.name}`}
+          className="text-danger hover:text-danger"
+        >
+          Force Quit
+        </Button>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={pending}
+          onClick={onQuit}
+          aria-label={`Quit ${app.name}`}
+        >
+          {pending ? "Quitting…" : "Quit"}
+        </Button>
+      </div>
     </li>
+  );
+}
+
+interface ForceQuitDialogProps {
+  app: RunningApp | null;
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: (app: RunningApp) => void;
+}
+
+function ForceQuitDialog({ app, open, onCancel, onConfirm }: ForceQuitDialogProps) {
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
+      <AlertDialogContent size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Force Quit {app?.name}?</AlertDialogTitle>
+          <AlertDialogDescription>Unsaved changes will be lost.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => {
+              if (app) onConfirm(app);
+            }}
+          >
+            Force Quit
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

@@ -17,6 +17,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             apps::list_apps,
+            apps::quit_app,
             list_listening_ports
         ])
         .run(tauri::generate_context!())

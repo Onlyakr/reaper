@@ -9,6 +9,7 @@ export interface RunningAppsState {
   error: string | null;
   showSkeleton: boolean;
   refresh: () => void;
+  removeApp: (pid: number) => void;
 }
 
 export function useRunningApps(): RunningAppsState {
@@ -42,5 +43,15 @@ export function useRunningApps(): RunningAppsState {
     };
   }, [refresh]);
 
-  return { apps, error, showSkeleton: slow && apps === null && error === null, refresh };
+  const removeApp = useCallback((pid: number) => {
+    setApps((current) => current && current.filter((app) => app.pid !== pid));
+  }, []);
+
+  return {
+    apps,
+    error,
+    showSkeleton: slow && apps === null && error === null,
+    refresh,
+    removeApp,
+  };
 }
