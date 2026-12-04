@@ -64,6 +64,7 @@ export function ProcessesTab() {
     [processes, query, searching],
   );
   const rowExit = useRowExit(pidOf);
+  const rows = rowExit.render(visible);
   const onEnded = (pid: number) => rowExit.exit(pid, visible, refresh);
   const { confirming, killing, requestKill, cancel, kill } = useKill(refresh, onEnded);
 
@@ -126,15 +127,16 @@ export function ProcessesTab() {
       )}
       <ListArea>
         {showSkeleton && <SkeletonRows label="Loading Processes" />}
-        {processes !== null && visible.length === 0 ? (
+        {processes !== null && rows.length === 0 && (
           <ListMessage>
             {processes.length === 0
               ? "No Processes to show. Press ⌘R to look again."
               : `No Process matches “${query.trim()}”. Esc clears the search.`}
           </ListMessage>
-        ) : (
+        )}
+        {rows.length > 0 && (
           <ul aria-label="Processes" {...cursor.listProps}>
-            {rowExit.render(visible).map((process) => (
+            {rows.map((process) => (
               <ProcessRow
                 key={process.pid}
                 process={process}
