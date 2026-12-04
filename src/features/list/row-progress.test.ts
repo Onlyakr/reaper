@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { exitTimings, rowProgress } from "./row-progress";
+import { exitTimings, progressAnnouncement, rowProgress } from "./row-progress";
 
 describe("rowProgress", () => {
   test("shows the buttons while nothing runs", () => {
@@ -24,5 +24,16 @@ describe("exitTimings", () => {
 
   test("drops the collapse under Reduce Motion but keeps the check", () => {
     expect(exitTimings(true)).toEqual({ mark: 450, collapse: 0 });
+  });
+});
+
+describe("progressAnnouncement", () => {
+  test("says the Target and the step", () => {
+    expect(progressAnnouncement("running", "node", "Killing…")).toBe("node: Killing…");
+    expect(progressAnnouncement("ended", "Discord", "Quitting…")).toBe("Discord: Ended");
+  });
+
+  test("says nothing when the buttons come back", () => {
+    expect(progressAnnouncement("idle", "node", "Killing…")).toBeNull();
   });
 });

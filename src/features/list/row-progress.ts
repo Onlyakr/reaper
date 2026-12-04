@@ -21,3 +21,19 @@ const ROW_EXIT_MS = 150;
 export function exitTimings(reducedMotion: boolean) {
   return { mark: END_MARK_MS, collapse: reducedMotion ? 0 : ROW_EXIT_MS };
 }
+
+/** What the live region says as a row's Target is ended; nothing once the buttons are back. */
+export function progressAnnouncement(
+  progress: RowProgress,
+  target: string,
+  busyLabel: string,
+): string | null {
+  switch (progress) {
+    case "running":
+      return `${target}: ${busyLabel}`;
+    case "ended":
+      return `${target}: Ended`;
+    case "idle":
+      return null;
+  }
+}

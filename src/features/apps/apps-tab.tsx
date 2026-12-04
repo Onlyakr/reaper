@@ -12,6 +12,7 @@ import { useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-c
 import { copyPid } from "@/features/list/copy";
 import { ListArea, ListError, ListMessage, Row, RowText, SkeletonRows } from "@/features/list/row";
 import { RowActions } from "@/features/list/row-actions";
+import { rowLabel } from "@/features/list/row-label";
 import { SearchField } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { StatusChip } from "@/features/list/status-chip";
@@ -182,6 +183,7 @@ export function AppsTab() {
                 cursorProps={cursor.rowProps(app.pid)}
                 exit={rowExit.phaseOf(app.pid)}
                 pending={pending.has(app.pid) || bulk.running.has(app.pid)}
+                inBulk={bulk.running.has(app.pid)}
                 selected={selected.has(app.pid)}
                 onToggle={() => toggle(app.pid)}
                 onQuit={() => end(app, false)}
@@ -224,6 +226,7 @@ interface AppRowProps {
   cursorProps: RowCursorProps;
   exit: ExitPhase | null;
   pending: boolean;
+  inBulk: boolean;
   selected: boolean;
   onToggle: () => void;
   onQuit: () => void;
@@ -235,13 +238,24 @@ function AppRow({
   cursorProps,
   exit,
   pending,
+  inBulk,
   selected,
   onToggle,
   onQuit,
   onForceQuit,
 }: AppRowProps) {
   return (
-    <Row cursorProps={cursorProps} selected={selected} exit={exit}>
+    <Row
+      cursorProps={cursorProps}
+      label={rowLabel([
+        app.name,
+        app.active && "In front",
+        app.hidden && "Hidden",
+        `PID ${app.pid}`,
+      ])}
+      selected={selected}
+      exit={exit}
+    >
       <RowCheckbox name={app.name} checked={selected} selectable onToggle={onToggle} />
       <AppIcon app={app} />
       <RowText name={app.name}>
@@ -256,6 +270,7 @@ function AppRow({
           busyLabel: "Quitting…",
           accessibleName: `Quit ${app.name}`,
           busy: pending,
+          inBulk,
           exit,
           onClick: onQuit,
         }}

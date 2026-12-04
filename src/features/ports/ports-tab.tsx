@@ -4,6 +4,7 @@ import { RollingNumber } from "@/components/rolling-number";
 import { Button } from "@/components/ui/button";
 import { listListeningPorts, type ListeningPort } from "@/lib/commands";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
+import { ACCESS_WORD } from "@/features/kill/access-word";
 import { AccessChip, KillRowAction } from "@/features/kill/kill-row-action";
 import { killRequestFor, useKill } from "@/features/kill/use-kill";
 import { BulkKillControls } from "@/features/kill/bulk-kill-controls";
@@ -12,6 +13,7 @@ import { useKillTabKeys } from "@/features/kill/use-kill-tab-keys";
 import { useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
 import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { ListArea, ListError, ListMessage, Row, RowText } from "@/features/list/row";
+import { rowLabel } from "@/features/list/row-label";
 import { SearchField } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { TabIntro } from "@/features/list/tab-intro";
@@ -126,6 +128,7 @@ export function PortsTab() {
                 cursorProps={cursor.rowProps(rowKey(port))}
                 exit={rowExit.phaseOf(port.pid)}
                 killing={killing.has(port.pid) || bulk.running.has(port.pid)}
+                inBulk={bulk.running.has(port.pid)}
                 selected={bulk.selected.has(port.pid)}
                 onToggle={() => bulk.toggle(port.pid)}
                 onKill={() => requestKill(killRequestFor({ ...port, name: port.processName }))}
@@ -146,6 +149,7 @@ function PortRow({
   cursorProps,
   exit,
   killing,
+  inBulk,
   selected,
   onToggle,
   onKill,
@@ -154,13 +158,25 @@ function PortRow({
   cursorProps: RowCursorProps;
   exit: ExitPhase | null;
   killing: boolean;
+  inBulk: boolean;
   selected: boolean;
   onToggle: () => void;
   onKill: () => void;
 }) {
   const isProtected = port.access === "protected";
   return (
-    <Row cursorProps={cursorProps} selected={selected} exit={exit}>
+    <Row
+      cursorProps={cursorProps}
+      label={rowLabel([
+        `${port.processName} on port ${port.port}`,
+        ACCESS_WORD[port.access],
+        port.address,
+        `PID ${port.pid}`,
+      ])}
+      description={isProtected ? port.protectedReason : null}
+      selected={selected}
+      exit={exit}
+    >
       <RowCheckbox
         name={`${port.processName} on port ${port.port}`}
         checked={selected}
@@ -168,7 +184,7 @@ function PortRow({
         onToggle={onToggle}
       />
       <span
-        className={`w-14 shrink-0 font-mono text-title font-medium tabular-nums ${isProtected ? "text-fg-muted" : ""}`}
+        className={`w-14 shrink-0 font-mono in-data-[text-size=large]:w-16 text-title font-medium tabular-nums ${isProtected ? "text-fg-muted" : ""}`}
       >
         {port.port}
       </span>
@@ -185,6 +201,7 @@ function PortRow({
         access={port.access}
         protectedReason={port.protectedReason}
         killing={killing}
+        inBulk={inBulk}
         exit={exit}
         onKill={onKill}
       />

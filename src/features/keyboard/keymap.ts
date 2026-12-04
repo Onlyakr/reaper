@@ -84,3 +84,29 @@ export function moveCursor<K>(keys: readonly K[], active: K | null, by: -1 | 1):
   if (index === -1) return by === 1 ? keys[0] : keys[keys.length - 1];
   return keys[Math.min(keys.length - 1, Math.max(0, index + by))];
 }
+
+/**
+ * The active row once the list changed: the same row if it is still there, else the next row
+ * that is (so focus moves on after a row ends), else the one before it.
+ */
+export function cursorAfterChange<K>(
+  previous: readonly K[],
+  next: readonly K[],
+  active: K | null,
+): K | null {
+  if (active === null || next.includes(active)) return active;
+  const index = previous.indexOf(active);
+  if (index === -1) return next[0] ?? null;
+  const kept = new Set(next);
+  const after = previous.slice(index + 1).find((key) => kept.has(key));
+  if (after !== undefined) return after;
+  const before = previous
+    .slice(0, index)
+    .reverse()
+    .find((key) => kept.has(key));
+  return before ?? next[0] ?? null;
+}
+
+export function sameKeys<K>(a: readonly K[], b: readonly K[]): boolean {
+  return a.length === b.length && a.every((key, index) => key === b[index]);
+}

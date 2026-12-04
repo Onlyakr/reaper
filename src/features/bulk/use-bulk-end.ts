@@ -1,10 +1,16 @@
 import { useCallback, useState } from "react";
 
+import { announce } from "@/lib/announce";
 import type { EndOutcome } from "@/lib/commands";
 import type { EndAction } from "@/lib/outcome-message";
 import { playBulkSound } from "@/lib/sound";
 
-import { summarizeOutcomes, type BulkResult, type Noun } from "./summarize-outcomes";
+import {
+  bulkStartAnnouncement,
+  summarizeOutcomes,
+  type BulkResult,
+  type Noun,
+} from "./summarize-outcomes";
 import { toastSummary } from "./toast-summary";
 
 export interface BulkTarget {
@@ -31,6 +37,7 @@ export function useBulkEnd() {
   const run = useCallback(async ({ action, noun, targets, end, onEach, onDone }: BulkJob) => {
     if (targets.length === 0) return;
     setRunning(new Set(targets.map((target) => target.pid)));
+    announce(bulkStartAnnouncement(action, targets.length, noun));
     const results: BulkResult[] = [];
     for (const target of targets) {
       const outcome = await end(target).catch((reason: unknown): EndOutcome => ({

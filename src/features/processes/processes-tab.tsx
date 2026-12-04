@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import { RollingNumber } from "@/components/rolling-number";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
+import { ACCESS_WORD } from "@/features/kill/access-word";
 import { AccessChip, KillRowAction } from "@/features/kill/kill-row-action";
 import { killRequestFor, useKill } from "@/features/kill/use-kill";
 import { BulkKillControls } from "@/features/kill/bulk-kill-controls";
@@ -10,6 +12,7 @@ import { useKillTabKeys } from "@/features/kill/use-kill-tab-keys";
 import { useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
 import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { ListArea, ListError, ListMessage, Row, RowText, SkeletonRows } from "@/features/list/row";
+import { rowLabel } from "@/features/list/row-label";
 import { SearchField } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { TabIntro } from "@/features/list/tab-intro";
@@ -122,6 +125,7 @@ export function ProcessesTab() {
                 cursorProps={cursor.rowProps(process.pid)}
                 exit={rowExit.phaseOf(process.pid)}
                 killing={killing.has(process.pid) || bulk.running.has(process.pid)}
+                inBulk={bulk.running.has(process.pid)}
                 roll={roll}
                 selected={bulk.selected.has(process.pid)}
                 onToggle={() => bulk.toggle(process.pid)}
@@ -150,27 +154,12 @@ function SortControl({
       <span id="process-sort-label" className="text-caption text-fg-muted">
         Sort by
       </span>
-      <div
-        role="radiogroup"
+      <SegmentedControl
         aria-labelledby="process-sort-label"
-        className="inline-flex rounded-control bg-muted p-0.5"
-      >
-        {SORTS.map((option) => {
-          const checked = option.value === value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={checked}
-              onClick={() => onChange(option.value)}
-              className={`hit-area h-6 rounded-[5px] px-2.5 text-caption font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${checked ? "chrome-plate" : "text-fg-muted hover:text-fg"}`}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
+        value={value}
+        onValueChange={onChange}
+        options={SORTS}
+      />
     </div>
   );
 }
@@ -180,6 +169,7 @@ function ProcessRow({
   cursorProps,
   exit,
   killing,
+  inBulk,
   roll,
   selected,
   onToggle,
@@ -189,6 +179,7 @@ function ProcessRow({
   cursorProps: RowCursorProps;
   exit: ExitPhase | null;
   killing: boolean;
+  inBulk: boolean;
   roll: boolean;
   selected: boolean;
   onToggle: () => void;
@@ -196,8 +187,23 @@ function ProcessRow({
 }) {
   const isProtected = process.access === "protected";
   const memory = memoryParts(process.memory);
+  const user = process.user ?? (process.uid === null ? "unknown" : `uid ${process.uid}`);
+  const cpu = `${Math.max(0, process.cpu).toFixed(1)}%`;
   return (
-    <Row cursorProps={cursorProps} selected={selected} exit={exit}>
+    <Row
+      cursorProps={cursorProps}
+      label={rowLabel([
+        process.name,
+        ACCESS_WORD[process.access],
+        `PID ${process.pid}`,
+        user,
+        `CPU ${cpu}`,
+        `memory ${memory.value.toFixed(memory.decimals)} ${memory.unit}`,
+      ])}
+      description={isProtected ? process.protectedReason : null}
+      selected={selected}
+      exit={exit}
+    >
       <RowCheckbox
         name={`${process.name} (PID ${process.pid})`}
         checked={selected}
@@ -207,11 +213,10 @@ function ProcessRow({
       <RowText name={process.name} dimmed={isProtected}>
         <AccessChip access={process.access} />
         <span className="truncate">
-          PID {process.pid} ·{" "}
-          {process.user ?? (process.uid === null ? "unknown" : `uid ${process.uid}`)}
+          PID {process.pid} · {user}
         </span>
       </RowText>
-      <div className="flex w-16 shrink-0 flex-col items-end gap-1 font-mono text-caption leading-tight tabular-nums">
+      <div className="flex w-16 shrink-0 flex-col in-data-[text-size=large]:w-18 items-end gap-1 font-mono text-caption leading-tight tabular-nums">
         <span className={isProtected ? "text-fg-muted" : ""}>
           <RollingNumber value={Math.max(0, process.cpu)} decimals={1} suffix="%" roll={roll} />
         </span>
@@ -230,6 +235,7 @@ function ProcessRow({
         access={process.access}
         protectedReason={process.protectedReason}
         killing={killing}
+        inBulk={inBulk}
         exit={exit}
         onKill={onKill}
       />

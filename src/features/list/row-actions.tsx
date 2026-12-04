@@ -1,3 +1,5 @@
+import { useEffect, useId, useRef } from "react";
+
 import { Icon, LockIcon, MoreIcon } from "@/components/icons";
 import { ShortcutKeys } from "@/components/shortcut-keys";
 import StatusMark from "@/components/status-mark";
@@ -10,8 +12,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { announce } from "@/lib/announce";
 
-import { rowProgress, type ExitPhase, type RowProgress } from "./row-progress";
+import {
+  progressAnnouncement,
+  rowProgress,
+  type ExitPhase,
+  type RowProgress,
+} from "./row-progress";
 
 /** The labelled button a row always shows: Quit, Kill or Kill as admin…. */
 export interface MainAction {
@@ -20,6 +28,8 @@ export interface MainAction {
   /** Includes the Target, so VoiceOver says what it ends: "Quit Discord". */
   accessibleName: string;
   busy: boolean;
+  /** Part of a bulk end, which announces itself and its summary, so the row stays quiet. */
+  inBulk: boolean;
   /** Set once the Target ended, while the row shows its check and collapses. */
   exit: ExitPhase | null;
   onClick: () => void;
@@ -38,7 +48,8 @@ const MAIN_KEYS = "mod+backspace";
 /**
  * A row's actions, always visible: the main action and a More menu. While the main action runs
  * they give way to a mark, which turns into a check if the Target ended; any other outcome brings
- * the buttons back. The live region says each step, as the row itself goes quiet when it collapses.
+ * the buttons back. Each step is said through the one live region, since the row itself goes quiet
+ * when it collapses.
  */
 export function RowActions({
   target,
@@ -50,12 +61,9 @@ export function RowActions({
   more: readonly MoreAction[];
 }) {
   const progress = rowProgress(main.busy, main.exit);
+  useProgressAnnouncement(progress, target, main);
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <span aria-live="polite" className="sr-only">
-        {progress === "running" && `${target}: ${main.busyLabel}`}
-        {progress === "ended" && `${target}: Ended`}
-      </span>
       {progress === "idle" ? (
         <IdleActions target={target} main={main} more={more} />
       ) : (
@@ -63,6 +71,23 @@ export function RowActions({
       )}
     </div>
   );
+}
+
+function useProgressAnnouncement(progress: RowProgress, target: string, main: MainAction) {
+  const bulk = useRef(false);
+  const latest = useRef({ target, main });
+  useEffect(() => {
+    latest.current = { target, main };
+  });
+  useEffect(() => {
+    const { target, main } = latest.current;
+    if (progress === "idle") bulk.current = false;
+    else if (progress === "running") bulk.current = main.inBulk;
+    // A bulk row may go straight from idle to ended; it is quiet if it never showed as running.
+    if (bulk.current || (progress === "ended" && main.inBulk)) return;
+    const text = progressAnnouncement(progress, target, main.busyLabel);
+    if (text !== null) announce(text);
+  }, [progress]);
 }
 
 function IdleActions({
@@ -150,15 +175,23 @@ function MoreMenu({ target, items }: { target: string; items: readonly MoreActio
   );
 }
 
-/** Where a Protected row's actions would be: a lock whose tooltip and name give the reason. */
+/**
+ * Where a Protected row's actions would be: a lock named for the Target, described by the reason
+ * (also its tooltip).
+ */
 export function ProtectedLock({ name, reason }: { name: string; reason: string }) {
+  const reasonId = useId();
   return (
     <Tooltip>
       <TooltipTrigger
-        aria-label={`${name} is protected: ${reason}`}
+        aria-label={`${name} is protected`}
+        aria-describedby={reasonId}
         className="hit-area flex size-6.5 shrink-0 items-center justify-center rounded-control text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon icon={LockIcon} size={16} strokeWidth={1.8} aria-hidden />
+        <span id={reasonId} hidden>
+          {reason}
+        </span>
       </TooltipTrigger>
       <TooltipContent side="left" className="max-w-56">
         {reason}

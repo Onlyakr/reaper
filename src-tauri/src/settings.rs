@@ -28,6 +28,19 @@ pub struct Settings {
     pub welcome_done: bool,
     /// Short UI sounds; off by default (DESIGN.md Sound).
     pub sound_effects: bool,
+    pub text_size: TextSize,
+}
+
+/// Body text 14 px (Default) or 16 px (Large); every type size scales with it (DESIGN.md).
+/// A value Reaper does not know reads as Default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TextSize {
+    #[default]
+    Default,
+    Large,
+    #[serde(other)]
+    Unknown,
 }
 
 impl Default for Settings {
@@ -38,6 +51,7 @@ impl Default for Settings {
             menu_bar_only: false,
             welcome_done: false,
             sound_effects: false,
+            text_size: TextSize::Default,
         }
     }
 }
@@ -53,6 +67,9 @@ impl Settings {
         if !GRACE_PERIOD_SECS.contains(&settings.grace_period_secs) {
             settings.grace_period_secs = DEFAULT_GRACE_PERIOD_SECS;
         }
+        if settings.text_size == TextSize::Unknown {
+            settings.text_size = TextSize::Default;
+        }
         settings
     }
 
@@ -65,6 +82,8 @@ impl Settings {
 pub enum SettingsError {
     #[error("the Grace Period must be 1 to 10 seconds, not {0}")]
     GracePeriodOutOfRange(u8),
+    #[error("the text size must be Default or Large")]
+    UnknownTextSize,
     #[error(transparent)]
     Shortcut(#[from] shortcut::ShortcutError),
     #[error("could not save settings: {0}")]
@@ -144,6 +163,7 @@ pub struct SettingsView {
     pub menu_bar_only: bool,
     pub welcome_done: bool,
     pub sound_effects: bool,
+    pub text_size: TextSize,
 }
 
 fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
@@ -159,6 +179,7 @@ fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
         menu_bar_only: saved.menu_bar_only,
         welcome_done: saved.welcome_done,
         sound_effects: saved.sound_effects,
+        text_size: saved.text_size,
     }
 }
 
@@ -241,6 +262,19 @@ pub fn set_sound_effects(
     Ok(view(&app, &store))
 }
 
+#[tauri::command]
+pub fn set_text_size(
+    app: AppHandle,
+    store: State<'_, SettingsStore>,
+    size: TextSize,
+) -> Result<SettingsView, SettingsError> {
+    if size == TextSize::Unknown {
+        return Err(SettingsError::UnknownTextSize);
+    }
+    store.update(|settings| settings.text_size = size)?;
+    Ok(view(&app, &store))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -279,6 +313,18 @@ mod tests {
     fn sound_effects_stay_off_for_older_files() {
         assert!(Settings::from_json(r#"{"soundEffects":true}"#).sound_effects);
         assert!(!Settings::from_json(r#"{"welcomeDone":true}"#).sound_effects);
+    }
+
+    #[test]
+    fn reads_the_text_size_and_falls_back_to_default() {
+        assert_eq!(
+            Settings::from_json(r#"{"textSize":"large"}"#).text_size,
+            TextSize::Large
+        );
+        assert_eq!(Settings::from_json("{}").text_size, TextSize::Default);
+        let unknown = Settings::from_json(r#"{"textSize":"huge","gracePeriodSecs":7}"#);
+        assert_eq!(unknown.text_size, TextSize::Default);
+        assert_eq!(unknown.grace_period_secs, 7);
     }
 
     #[test]
@@ -322,6 +368,7 @@ mod tests {
                 settings.menu_bar_only = true;
                 settings.welcome_done = true;
                 settings.sound_effects = true;
+                settings.text_size = TextSize::Large;
             })
             .unwrap();
 
@@ -330,6 +377,7 @@ mod tests {
         assert!(reloaded.get().menu_bar_only);
         assert!(reloaded.get().welcome_done);
         assert!(reloaded.get().sound_effects);
+        assert_eq!(reloaded.get().text_size, TextSize::Large);
         assert!(!path.with_extension("json.partial").exists());
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }

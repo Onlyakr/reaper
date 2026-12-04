@@ -1,39 +1,51 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ACTIVE_ROW, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
+import type { RowCursorProps } from "@/features/keyboard/use-row-cursor";
 
 import type { ExitPhase } from "./row-progress";
 
 /**
- * One 52 px row of a list. An ended row stops taking clicks; a collapsing one fades and collapses,
- * and is hidden from VoiceOver.
+ * One 52 px row of a list. Focus lands on the row itself, which VoiceOver reads as `label`, then
+ * `description` (a Protected Process's reason). An ended row stops taking clicks; a collapsing one
+ * fades and collapses, and is hidden from VoiceOver.
  */
 export function Row({
   cursorProps,
+  label,
+  description,
   selected,
   exit,
   children,
 }: {
   cursorProps: RowCursorProps;
+  label: string;
+  description?: string | null;
   selected: boolean;
   exit: ExitPhase | null;
   children: ReactNode;
 }) {
+  const descriptionId = useId();
   return (
     <li
       {...cursorProps}
+      aria-label={label}
+      aria-describedby={description ? descriptionId : undefined}
       aria-hidden={exit === "collapsing" || undefined}
       className={cn(
-        "flex h-13 items-center gap-3 overflow-hidden border-b px-4",
-        ACTIVE_ROW,
+        "flex h-13 items-center gap-3 overflow-hidden border-b px-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         selected && "bg-hover",
         exit !== null && "pointer-events-none",
         exit === "collapsing" && "animate-row-exit motion-reduce:animate-none",
       )}
     >
+      {description && (
+        <span id={descriptionId} hidden>
+          {description}
+        </span>
+      )}
       {children}
     </li>
   );
@@ -89,9 +101,10 @@ export function ListError({ children, onRetry }: { children: ReactNode; onRetry:
 
 export function SkeletonRows({ label, icon = false }: { label: string; icon?: boolean }) {
   return (
-    <div aria-busy aria-label={label}>
+    <div aria-busy>
+      <span className="sr-only">{label}</span>
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="flex h-13 items-center gap-3 border-b px-4">
+        <div key={index} aria-hidden className="flex h-13 items-center gap-3 border-b px-4">
           {icon && <Skeleton className="size-7.5 rounded-control" />}
           <div className="flex flex-1 flex-col gap-1.5">
             <Skeleton className="h-3 w-1/3" />

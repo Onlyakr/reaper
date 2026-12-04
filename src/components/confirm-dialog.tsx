@@ -11,6 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { playSound } from "@/lib/sound";
+import { activeRowElement } from "@/features/keyboard/use-row-cursor";
 
 export interface ConfirmRequest {
   title: string;
@@ -40,6 +41,14 @@ export function ConfirmDialog({
   useEffect(() => {
     if (open) playSound("popover");
   }, [open]);
+  // What had focus as the dialog opened, read before the dialog moves focus into itself.
+  const [opener, setOpener] = useState<{ open: boolean; element: Element | null }>({
+    open: false,
+    element: null,
+  });
+  if (opener.open !== open) {
+    setOpener({ open, element: open ? document.activeElement : opener.element });
+  }
 
   const confirm = () => {
     onClose();
@@ -54,7 +63,11 @@ export function ConfirmDialog({
       }}
     >
       {/* Focus starts on the safe Cancel, so Return cancels; Tab reaches the destructive action (Apple HIG for destructive alerts). */}
-      <AlertDialogContent size="sm" initialFocus={cancelRef}>
+      <AlertDialogContent
+        size="sm"
+        initialFocus={cancelRef}
+        finalFocus={() => returnFocusTo(opener.element)}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle className="text-title">{shown?.title}</AlertDialogTitle>
           <AlertDialogDescription className="text-body">
@@ -70,4 +83,18 @@ export function ConfirmDialog({
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+/**
+ * Focus goes back to what opened the dialog. A Kill or Quit swaps the row's button for progress,
+ * and a menu item is gone once its menu closes, so then it goes to the row instead.
+ */
+function returnFocusTo(opener: Element | null): HTMLElement | true {
+  if (!(opener instanceof HTMLElement) || opener === document.body) return true;
+  const usable =
+    opener.isConnected &&
+    !opener.closest("[role='menu']") &&
+    !(opener instanceof HTMLButtonElement && opener.disabled);
+  if (usable) return opener;
+  return activeRowElement() ?? true;
 }

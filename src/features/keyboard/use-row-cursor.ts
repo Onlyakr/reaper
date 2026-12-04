@@ -1,48 +1,87 @@
-import { useId, useRef, useState, type FocusEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
 
-import { moveCursor } from "./keymap";
+import { cursorAfterChange, moveCursor, sameKeys } from "./keymap";
 
-/** Ring on the active row while the list has keyboard focus. No transition: keys move it at once. */
-export const ACTIVE_ROW =
-  "group-focus-visible/list:data-active:ring-2 group-focus-visible/list:data-active:ring-inset group-focus-visible/list:data-active:ring-ring";
-
-/** Spread onto a row's `<li>`, with `ACTIVE_ROW` in its classes. */
+/** Spread onto a row's `<li>`. One row is in the Tab order at a time; ↑ ↓ move focus between rows. */
 export interface RowCursorProps {
   id: string;
-  "aria-current": "true" | undefined;
-  "data-active": "" | undefined;
+  tabIndex: 0 | -1;
+  "data-row": "";
+  onFocus: () => void;
 }
 
-/** The keyboard's active row in a list, moved by ↑ ↓. The list itself takes focus. */
+const ROW = "[data-row]";
+
+/** The row that takes focus back when the element it came from is gone (see ConfirmDialog). */
+export function activeRowElement(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`${ROW}[tabindex="0"]`);
+}
+
+/**
+ * The keyboard's active row in a list (roving focus). ↑ ↓ move real focus, so VoiceOver reads
+ * each row. When the focused row, or the button in it, goes away, focus moves to the next row
+ * instead of being lost.
+ */
 export function useRowCursor<K extends string | number>(keys: readonly K[]) {
   const [active, setActive] = useState<K | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const [known, setKnown] = useState(keys);
   const listId = useId();
+  const focusInside = useRef(false);
+
+  if (!sameKeys(known, keys)) {
+    setKnown(keys);
+    const next = cursorAfterChange(known, keys, active);
+    if (next !== active) setActive(next);
+  }
   const current = active !== null && keys.includes(active) ? active : null;
+  const tabStop = current ?? keys[0] ?? null;
   const rowId = (key: K) => `${listId}-${key}`;
+
+  const focusRow = (key: K) => {
+    const row = document.getElementById(rowId(key));
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "nearest" });
+  };
 
   const move = (by: -1 | 1) => {
     const next = moveCursor(keys, current, by);
     setActive(next);
-    listRef.current?.focus({ preventScroll: true });
-    if (next !== null) document.getElementById(rowId(next))?.scrollIntoView({ block: "nearest" });
+    if (next !== null) focusRow(next);
   };
 
+  // Focus that was in the list and fell to the page (its element unmounted) goes to the active row.
+  useLayoutEffect(() => {
+    if (!focusInside.current || tabStop === null) return;
+    const focused = document.activeElement;
+    if (focused !== null && focused !== document.body && focused.isConnected) return;
+    document.getElementById(rowId(tabStop))?.focus({ preventScroll: true });
+  });
+
   const listProps = {
-    ref: listRef,
-    tabIndex: keys.length > 0 ? 0 : -1,
-    className: "group/list outline-none",
-    onFocus: (event: FocusEvent<HTMLUListElement>) => {
-      if (event.target === event.currentTarget && current === null && keys.length > 0) {
-        setActive(keys[0]);
+    className: "outline-none",
+    onFocus: () => {
+      focusInside.current = true;
+    },
+    onBlur: (event: FocusEvent<HTMLUListElement>) => {
+      const to = event.relatedTarget;
+      if (to instanceof Node && event.currentTarget.contains(to)) return;
+      if (to !== null) {
+        focusInside.current = false;
+        return;
       }
+      // No new target: the element was removed (keep watching) or focus left the page.
+      const from = event.target;
+      window.setTimeout(() => {
+        if (from.isConnected && document.activeElement !== from) focusInside.current = false;
+      }, 0);
     },
   };
 
   const rowProps = (key: K): RowCursorProps => ({
     id: rowId(key),
-    "aria-current": key === current ? "true" : undefined,
-    "data-active": key === current ? "" : undefined,
+    tabIndex: key === tabStop ? 0 : -1,
+    "data-row": "",
+    onFocus: () => setActive(key),
   });
 
   return { active: current, move, listProps, rowProps };

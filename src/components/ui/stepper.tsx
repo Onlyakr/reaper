@@ -12,6 +12,7 @@ import { cn } from "cn";
 
 import { BackIcon, Icon, NextIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { announce } from "@/lib/announce";
 
 export interface StepProps {
   /** Read out with the step number: "Step 1 of 2: What Reaper does". */
@@ -53,6 +54,11 @@ export function Stepper({
   const isLast = current === total;
   const label = (number: number) => `Step ${number} of ${total}: ${steps[number - 1].props.title}`;
 
+  const goTo = (number: number) => {
+    announce(label(number));
+    onStepChange(number);
+  };
+
   const paneRef = useRef<HTMLDivElement>(null);
   const previous = useRef(current);
 
@@ -73,9 +79,6 @@ export function Stepper({
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
-      <div aria-live="polite" className="sr-only">
-        {label(current)}
-      </div>
       <div
         key={current}
         ref={paneRef}
@@ -92,7 +95,7 @@ export function Stepper({
           className={cn(current === 1 && "invisible")}
           aria-hidden={current === 1 ? true : undefined}
           tabIndex={current === 1 ? -1 : undefined}
-          onClick={() => onStepChange(current - 1)}
+          onClick={() => goTo(current - 1)}
         >
           <Icon icon={BackIcon} strokeWidth={2} data-icon="inline-start" />
           Back
@@ -108,7 +111,7 @@ export function Stepper({
                 aria-label={label(number)}
                 aria-current={active ? "step" : undefined}
                 disabled={active}
-                onClick={() => onStepChange(number)}
+                onClick={() => goTo(number)}
                 className="group/dot grid size-7 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span
@@ -121,7 +124,7 @@ export function Stepper({
             );
           })}
         </div>
-        <Button onClick={() => (isLast ? onComplete() : onStepChange(current + 1))}>
+        <Button onClick={() => (isLast ? onComplete() : goTo(current + 1))}>
           {isLast ? completeLabel : "Next"}
           {!isLast && <Icon icon={NextIcon} strokeWidth={2} data-icon="inline-end" />}
         </Button>

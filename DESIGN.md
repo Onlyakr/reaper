@@ -96,11 +96,11 @@ shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, Aler
 
 ## Accessibility
 
-- **Keyboard**: every action works without a mouse; a visible 2 px focus ring; focus order follows the layout; dialogs trap focus and return it.
-- **VoiceOver**: every control has an accessible name that includes its target ("Quit Discord", "Kill node, PID 4821"); lists are lists; tabs are tabs; status chips are read as text; outcomes are announced through a polite live region.
+- **Keyboard**: every action works without a mouse; a visible 2 px focus ring; focus order follows the layout; dialogs trap focus and return it. Rows take real focus (one row in the Tab order, `↑` `↓` move it), so VoiceOver reads each row; when a row or its button goes away, focus moves to the next row, never to nowhere.
+- **VoiceOver**: every control has an accessible name that includes its target ("Quit Discord", "Kill node, PID 4821"); lists are lists; tabs are tabs; status chips are read as text; a row reads its facts in screen order and a Protected row adds its reason as a description; outcomes are announced through one polite live region (`announce()`), toasts through Sonner's.
 - **macOS settings**: Reduce Motion turns motion off; Increase Contrast strengthens hairlines, text tiers and material edges; Reduce Transparency changes nothing because the window is already opaque.
-- **Text size**: Settings offers Default and Large (body 14 px or 16 px, everything scales with it).
-- **Hit areas**: at least 28 × 28 px for every control, even compact ones.
+- **Text size**: Settings offers Default and Large (body 14 px or 16 px, every type size scales with it; rows and controls keep their size). Set as `data-text-size` on the root, which redefines the type tokens.
+- **Hit areas**: at least 28 × 28 px for every control, even compact ones. The root stays at 16 px, so 1 rem is 16 px and the spacing grid is exact.
 - **Never colour alone**: every status has a word or an icon.
 
 ## Keyboard
