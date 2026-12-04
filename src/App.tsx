@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type AnimationEvent, type RefObject } from "react";
 
 import { Announcer } from "@/components/announcer";
 import {
@@ -26,6 +26,7 @@ import { useSettingsOpen } from "@/features/settings/use-settings-open";
 import { useShortcutFailure } from "@/features/settings/use-shortcut-failure";
 import { TabKeysContext, createTabKeysSlot, useKeyboard } from "@/features/keyboard/use-keyboard";
 import { hideWindow } from "@/lib/commands";
+import { shouldFadeTab } from "@/lib/motion";
 import { syncSoundEffects } from "@/lib/sound";
 
 const TABS = [
@@ -36,13 +37,39 @@ const TABS = [
 
 type TabValue = (typeof TABS)[number]["value"];
 
+/** The shown tab, whether its content fades in, and when it was switched to. */
+interface TabView {
+  tab: TabValue;
+  fade: boolean;
+  at: number;
+}
+
+const FIRST_VIEW: TabView = { tab: "apps", fade: false, at: Number.NEGATIVE_INFINITY };
+
 /** DESIGN.md: tooltips open after 600 ms. */
 const TOOLTIP_DELAY_MS = 600;
 
 export function App() {
   useShortcutFailure();
   const [settingsOpen, setSettingsOpen] = useSettingsOpen();
-  const [tab, setTab] = useState<TabValue>("apps");
+  const [view, setView] = useState<TabView>(FIRST_VIEW);
+  const tab = view.tab;
+  const setTab = (next: TabValue) => {
+    const at = performance.now();
+    setView((last) =>
+      last.tab === next ? last : { tab: next, fade: shouldFadeTab(at - last.at), at },
+    );
+  };
+  // Drop the fade once it ran or was cut off, so un-hiding the tabs after Settings does not replay it.
+  const fadeDone = (event: AnimationEvent<HTMLDivElement>) => {
+    if (event.animationName === "tab-in") setView((last) => ({ ...last, fade: false }));
+  };
+  const panel = {
+    className: "min-h-0",
+    "data-fade": view.fade,
+    onAnimationEnd: fadeDone,
+    onAnimationCancel: fadeDone,
+  };
   const [tabKeys] = useState(createTabKeysSlot);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const help = useHelp();
@@ -96,13 +123,13 @@ export function App() {
             onOpenHelp={help.openHelp}
             onOpenSettings={() => setSettingsOpen(true)}
           />
-          <TabsContent value="apps" className="min-h-0">
+          <TabsContent value="apps" {...panel}>
             <AppsTab />
           </TabsContent>
-          <TabsContent value="ports" className="min-h-0">
+          <TabsContent value="ports" {...panel}>
             <PortsTab />
           </TabsContent>
-          <TabsContent value="processes" className="min-h-0">
+          <TabsContent value="processes" {...panel}>
             <ProcessesTab />
           </TabsContent>
         </Tabs>
