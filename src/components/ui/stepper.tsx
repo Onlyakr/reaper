@@ -7,6 +7,7 @@ import {
   useRef,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from "react";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ export function Stepper({
   onStepChange,
   onComplete,
   completeLabel,
+  primaryRef,
   className,
   children,
 }: {
@@ -45,6 +47,8 @@ export function Stepper({
   onStepChange: (step: number) => void;
   onComplete: () => void;
   completeLabel: string;
+  /** The Next / complete button, so a caller can start focus there. */
+  primaryRef?: Ref<HTMLButtonElement>;
   className?: string;
   children: ReactNode;
 }) {
@@ -124,7 +128,7 @@ export function Stepper({
             );
           })}
         </div>
-        <Button onClick={() => (isLast ? onComplete() : goTo(current + 1))}>
+        <Button ref={primaryRef} onClick={() => (isLast ? onComplete() : goTo(current + 1))}>
           {isLast ? completeLabel : "Next"}
           {!isLast && <Icon icon={NextIcon} strokeWidth={2} data-icon="inline-end" />}
         </Button>

@@ -77,11 +77,28 @@ export function commandFor(press: KeyPress): KeyCommand | null {
   return null;
 }
 
+/**
+ * What hides the tabs: Settings, or the Welcome. Settings takes Esc (back to the list) and ⌘1-3
+ * (back to that tab); the Welcome takes no app keys, so first run is never skipped by accident.
+ */
+export type Cover = "settings" | "welcome" | null;
+
+export function commandUnderCover(command: KeyCommand, cover: Cover): KeyCommand | null {
+  if (cover === null) return command;
+  if (cover === "settings" && (command.kind === "escape" || command.kind === "tab")) return command;
+  return null;
+}
+
 /** Classifies the focused element for `commandFor`. */
 export function focusKindOf(element: Element | null): FocusKind {
   if (!element) return "other";
-  // An open menu or listbox moves through its own items with the arrows and closes on Esc.
-  if (element.closest("[role='alertdialog'], [role='dialog'], [role='menu'], [role='listbox']")) {
+  // An open menu or listbox moves through its own items with the arrows and closes on Esc, and a
+  // control marked `data-own-keys` (the shortcut recorder while it listens) takes every key.
+  if (
+    element.closest(
+      "[role='alertdialog'], [role='dialog'], [role='menu'], [role='listbox'], [data-own-keys]",
+    )
+  ) {
     return "dialog";
   }
   if (element instanceof HTMLTextAreaElement) return "text";

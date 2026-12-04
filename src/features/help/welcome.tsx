@@ -24,11 +24,12 @@ export function Welcome({
 }) {
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
   const openKeys = settings.shortcut.shortcut;
 
-  // Take focus on open, so VoiceOver starts at the Welcome and keys never reach the tabs behind.
-  useEffect(() => rootRef.current?.focus(), []);
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  // Take focus on open, so keys never reach the tabs behind and Return goes to the next step. The
+  // button sits in the named region, so VoiceOver still says "Welcome to Reaper" first.
+  useEffect(() => primaryRef.current?.focus(), []);
 
   const apply = (change: Promise<Settings>) =>
     void change.then(
@@ -41,7 +42,6 @@ export function Welcome({
 
   return (
     <div
-      ref={rootRef}
       tabIndex={-1}
       role="region"
       aria-label="Welcome to Reaper"
@@ -53,6 +53,7 @@ export function Welcome({
         onStepChange={setStep}
         onComplete={onDone}
         completeLabel="Get started"
+        primaryRef={primaryRef}
         className="flex-1"
       >
         <Step title="What Reaper does">

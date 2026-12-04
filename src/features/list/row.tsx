@@ -55,7 +55,12 @@ export function Row({
   );
 }
 
-/** The row's name and its secondary line (status chip, then PID, port, user in mono). */
+/**
+ * The row's name and its secondary line (status chip, then PID, port, user in mono). Only the name
+ * gets an ellipsis. The secondary line is a container: when it runs short, the chip takes its
+ * short word and the address or user goes before the PID, which always shows whole. Nothing in it
+ * ever spills under the actions.
+ */
 export function RowText({
   name,
   dimmed = false,
@@ -72,7 +77,7 @@ export function RowText({
       >
         {name}
       </span>
-      <span className="flex min-w-0 items-center gap-1.5 font-mono text-caption leading-tight text-fg-muted">
+      <span className="@container flex min-w-0 items-center gap-1.5 overflow-hidden font-mono text-caption leading-tight text-fg-muted">
         {children}
       </span>
     </div>

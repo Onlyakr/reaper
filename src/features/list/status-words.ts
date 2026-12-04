@@ -2,7 +2,8 @@
 export type StatusTone = "success" | "warning" | "neutral";
 
 /**
- * Every status word a chip can show, its dot, and what it means. The chip's tooltip and Help's
+ * Every status word a chip can show, its dot, what it means, and an optional short word for a row
+ * with little room (the tooltip still says the whole word). The chip's tooltip and Help's
  * Status words both read from here, so the tooltip is never the only place the meaning lives.
  */
 export const STATUS_WORDS = {
@@ -11,10 +12,11 @@ export const STATUS_WORDS = {
   Yours: { tone: "success", meaning: "You started it. Kill ends it right away." },
   "Needs admin password": {
     tone: "warning",
+    short: "Admin",
     meaning: "Another user runs it. macOS will ask for your password; Reaper never sees it.",
   },
   Protected: { tone: "neutral", meaning: "macOS needs it, so Reaper never ends it." },
   Demo: { tone: "neutral", meaning: "Sample data for screenshots. Nothing on this Mac is ended." },
-} as const satisfies Record<string, { tone: StatusTone; meaning: string }>;
+} as const satisfies Record<string, { tone: StatusTone; meaning: string; short?: string }>;
 
 export type StatusWord = keyof typeof STATUS_WORDS;

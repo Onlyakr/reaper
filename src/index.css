@@ -224,6 +224,14 @@
     0 0 0 1px var(--material-rim);
 }
 
+/*
+ * Narrow containers. The list (`@container/list`) or search row (`@container/search`) has no room
+ * for every column at full width: below about 460 px at Default and 520 px at Large. In em, so the
+ * edge follows Text size.
+ */
+@custom-variant narrow-list (@container list (width < 33.5em));
+@custom-variant narrow-search (@container search (width < 31em));
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

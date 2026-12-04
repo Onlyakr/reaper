@@ -24,6 +24,8 @@ import {
 /** The labelled button a row always shows: Quit, Kill or Kill as admin…. */
 export interface MainAction {
   label: string;
+  /** Shown instead of `label` in a narrow list (`narrow-list`); menus keep `label`. */
+  shortLabel?: string;
   busyLabel: string;
   /** Includes the Target, so VoiceOver says what it ends: "Quit Discord". */
   accessibleName: string;
@@ -115,7 +117,14 @@ function IdleActions({
             />
           }
         >
-          {main.label}
+          {main.shortLabel === undefined ? (
+            main.label
+          ) : (
+            <>
+              <span className="narrow-list:hidden">{main.label}</span>
+              <span className="hidden narrow-list:inline">{main.shortLabel}</span>
+            </>
+          )}
         </TooltipTrigger>
         <TooltipContent>
           {main.accessibleName}

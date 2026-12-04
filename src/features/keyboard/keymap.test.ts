@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 
 import {
   commandFor,
+  commandUnderCover,
   cursorAfterChange,
   escapeStep,
   moveCursor,
@@ -235,5 +236,46 @@ describe("escapeStep", () => {
       if (step === "clearSelection") state = { ...state, selected: 0 };
     }
     expect(steps).toEqual(["clearSearch", "leaveSearch", "clearSelection", "idle"]);
+  });
+});
+
+describe("commandUnderCover", () => {
+  const under = (
+    key: string,
+    cover: "settings" | "welcome" | null,
+    extra: Partial<KeyPress> = {},
+  ) => {
+    const command = commandFor(press(key, extra));
+    return command === null ? null : commandUnderCover(command, cover);
+  };
+
+  test("with nothing over the tabs every command passes", () => {
+    expect(under("k", null, cmd)).toEqual({ kind: "palette" });
+    expect(under("Escape", null)).toEqual({ kind: "escape" });
+  });
+
+  test("in Settings, Esc goes back and ⌘1 to ⌘3 go back to that tab", () => {
+    expect(under("Escape", "settings")).toEqual({ kind: "escape" });
+    expect(under("Escape", "settings", { focus: "control" })).toEqual({ kind: "escape" });
+    expect(under("2", "settings", cmd)).toEqual({ kind: "tab", index: 1 });
+  });
+
+  test("in Settings no tab key reaches the hidden list", () => {
+    for (const [key, extra] of [
+      ["ArrowDown", {}],
+      [" ", {}],
+      ["Backspace", cmd],
+      ["a", cmd],
+      ["r", cmd],
+      ["k", cmd],
+      [",", cmd],
+    ] as const) {
+      expect(under(key, "settings", extra)).toBeNull();
+    }
+  });
+
+  test("the Welcome takes no app keys, Esc and ⌘1 included", () => {
+    expect(under("Escape", "welcome")).toBeNull();
+    expect(under("1", "welcome", cmd)).toBeNull();
   });
 });

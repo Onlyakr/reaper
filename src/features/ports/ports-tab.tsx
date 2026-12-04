@@ -196,9 +196,8 @@ function PortRow({
       </span>
       <RowText name={port.processName} dimmed={isProtected}>
         <AccessChip access={port.access} />
-        <span className="truncate">
-          {port.address} · PID {port.pid}
-        </span>
+        <span className="min-w-0 truncate @max-[15em]:hidden">{port.address} ·</span>
+        <span className="shrink-0">PID {port.pid}</span>
       </RowText>
       <KillRowAction
         name={port.processName}

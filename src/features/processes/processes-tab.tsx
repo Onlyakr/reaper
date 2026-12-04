@@ -1,6 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { RollingNumber } from "@/components/rolling-number";
 import { Button } from "@/components/ui/button";
+import { ChevronDownIcon, Icon } from "@/components/icons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
 import { ACCESS_WORD } from "@/features/kill/access-word";
@@ -106,8 +114,9 @@ export function ProcessesTab() {
           value={sort}
           onValueChange={setSort}
           options={SORTS}
-          className="shrink-0"
+          className="shrink-0 narrow-search:hidden"
         />
+        <SortMenu value={sort} onValueChange={setSort} />
         <Button variant="secondary" onClick={() => void refresh()}>
           Refresh
         </Button>
@@ -146,6 +155,45 @@ export function ProcessesTab() {
       <StatusBar />
       <ConfirmKill request={confirming} onCancel={cancel} onConfirm={kill} />
     </div>
+  );
+}
+
+/** The sort as a button and menu, in place of the segmented control in a narrow search row. */
+function SortMenu({
+  value,
+  onValueChange,
+}: {
+  value: ProcessSort;
+  onValueChange: (sort: ProcessSort) => void;
+}) {
+  const current = SORTS.find((option) => option.value === value)?.label ?? value;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="secondary"
+            aria-label={`Sort by ${current}`}
+            className="hidden shrink-0 narrow-search:inline-flex"
+          />
+        }
+      >
+        {current}
+        <Icon icon={ChevronDownIcon} strokeWidth={2} data-icon="inline-end" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(next: ProcessSort) => onValueChange(next)}
+        >
+          {SORTS.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -198,9 +246,8 @@ function ProcessRow({
       />
       <RowText name={process.name} dimmed={isProtected}>
         <AccessChip access={process.access} />
-        <span className="truncate">
-          PID {process.pid} · {user}
-        </span>
+        <span className="shrink-0">PID {process.pid}</span>
+        <span className="min-w-0 truncate @max-[15em]:hidden">· {user}</span>
       </RowText>
       <div className="flex w-16 shrink-0 flex-col in-data-[text-size=large]:w-18 items-end gap-1 font-mono text-caption leading-tight tabular-nums">
         <span className={isProtected ? "text-fg-muted" : ""}>

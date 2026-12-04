@@ -243,6 +243,8 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 disabled={settings === null || recorder.kind === "saving"}
                 className="min-w-24 data-[listening]:border-ring"
                 data-listening={recorder.kind === "listening" ? "" : undefined}
+                // While it listens, Esc and ⌘1-3 are the new shortcut, not "leave Settings".
+                data-own-keys={recorder.kind === "listening" ? "" : undefined}
                 onClick={() => {
                   setShortcutError(null);
                   setRecorder(

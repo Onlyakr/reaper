@@ -77,8 +77,13 @@ export function SearchField({
 
 /**
  * The row under the tab intro: the search field, then any tab controls (sort, Refresh) on the
- * same 30 px line, so every tab's list starts at the same height.
+ * same 30 px line, so every tab's list starts at the same height. A container: when it is narrow
+ * (`narrow-search`), tab controls take a compact form so the field keeps room to type.
  */
 export function SearchRow({ children }: { children: ReactNode }) {
-  return <div className="flex h-7.5 shrink-0 items-center gap-2 px-4 mb-4">{children}</div>;
+  return (
+    <div className="@container/search flex h-7.5 shrink-0 items-center gap-2 px-4 mb-4">
+      {children}
+    </div>
+  );
 }
