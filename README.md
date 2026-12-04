@@ -22,7 +22,11 @@ From a terminal instead of step 4:
 xattr -dr com.apple.quarantine /Applications/Reaper.app
 ```
 
-Reaper never connects to the network and collects no data.
+Reaper only connects to GitHub to check for updates, and you can turn that off (Settings > Check for updates automatically). It sends no data about you or your Mac, and collects nothing.
+
+## Updates
+
+Reaper checks for a new version at most once a day, or when you choose **Check for Updates…** in the menu bar menu, the app menu or Commands (⌘K). Updates are signed, and Reaper checks the signature before it installs one. See [docs/adr/0005-update-feed.md](docs/adr/0005-update-feed.md).
 
 ## Setup
 
@@ -43,6 +47,7 @@ vp install        # dependencies and the pre-commit hook
 | `vp exec tauri build`                       | Release build of `Reaper.app` in `src-tauri/target/release/bundle`   |
 | `vp exec tauri build --debug --bundles app` | Debug build, as CI runs it                                           |
 | `vp run release`                            | Ad-hoc signed release build, zipped to `dist-release/Reaper.zip`     |
+| `git tag vX.Y.Z && git push origin vX.Y.Z`  | Release workflow: signed build as a draft pre-release (ADR 0005)     |
 
 See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before opening a pull request.
 
