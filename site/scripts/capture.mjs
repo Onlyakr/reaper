@@ -1,7 +1,8 @@
 // Renders the site's generated images, and preview captures for review, with headless Chrome.
 // Usage (after `pnpm build`):
-//   node scripts/capture.mjs <playwright-core dir> assets          -> public/hero-chrome.webp, public/og.png
-//   node scripts/capture.mjs <playwright-core dir> preview <out>   -> desktop.png, mobile.png, site.mp4
+//   node scripts/capture.mjs <playwright-core dir> assets          -> public/hero-chrome.webp, public/og.png,
+//                                                                     public/screens/hero-demo(-narrow).webp
+//   node scripts/capture.mjs <playwright-core dir> preview <out>   -> desktop.png, mobile.png, install.png, site.mp4
 // Needs Google Chrome, cwebp (assets) and ffmpeg (preview).
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
@@ -52,7 +53,40 @@ const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
+/** The live demo's first frame, shown before it loads and under Reduce Motion (live-demo.tsx). */
+async function posters() {
+  for (const [name, width, height] of [
+    ["hero-demo", 880, 560],
+    ["hero-demo-narrow", 440, 600],
+  ]) {
+    const ctx = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: 2,
+      colorScheme: "dark",
+    });
+    const page = await ctx.newPage();
+    await page.goto(`${SITE_URL}demo/`);
+    await page.waitForSelector("[data-row]");
+    await page.waitForTimeout(800);
+    const png = join(site, `public/screens/${name}.png`);
+    await page.screenshot({ path: png });
+    execFileSync("cwebp", [
+      "-quiet",
+      "-q",
+      "86",
+      "-m",
+      "6",
+      png,
+      "-o",
+      png.replace(/png$/, "webp"),
+    ]);
+    rmSync(png);
+    await ctx.close();
+  }
+}
+
 async function assets() {
+  await posters();
   const ctx = await browser.newContext({
     viewport: { width: 1600, height: 1000 },
     colorScheme: "dark",
@@ -107,6 +141,37 @@ async function showAll(page) {
   await page.waitForTimeout(800);
 }
 
+/**
+ * A full-page image made of viewport shots stacked top to bottom. Taller viewports or Chrome's own
+ * full-page capture would change every vh-based size (the pinned features) and the sticky footer.
+ */
+async function stitch(page, file, height) {
+  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  const tiles = [];
+  for (let top = 0, i = 0; top < total; top += height, i++) {
+    const y = Math.min(top, total - height);
+    await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), y);
+    // The sticky nav would repeat on every tile; it shows once, on the first.
+    await page.evaluate((hide) => {
+      const nav = document.querySelector("nav")?.parentElement;
+      if (nav) nav.style.visibility = hide ? "hidden" : "";
+    }, i > 0);
+    await page.waitForTimeout(900);
+    const tile = `${file}.${i}.png`;
+    await page.screenshot({ path: tile });
+    tiles.push({ tile, crop: top - y });
+  }
+  const inputs = tiles.flatMap(({ tile }) => ["-i", tile]);
+  const filters = tiles.map(
+    ({ crop }, i) => `[${i}]crop=iw:ih-${crop}*ih/${height}:0:${crop}*ih/${height}[t${i}]`,
+  );
+  const chain = `${filters.join(";")};${tiles.map((_, i) => `[t${i}]`).join("")}vstack=inputs=${tiles.length}`;
+  if (tiles.length === 1) execFileSync("cp", [tiles[0].tile, file]);
+  else
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-filter_complex", chain, file]);
+  tiles.forEach(({ tile }) => rmSync(tile));
+}
+
 async function preview(out) {
   mkdirSync(out, { recursive: true });
   const errors = [];
@@ -130,21 +195,39 @@ async function preview(out) {
     );
     const badImages = await page.evaluate(() =>
       [...document.images]
+        // Only the images on show: each breakpoint hides the other's copies of the screenshots.
+        .filter((i) => i.getClientRects().length > 0)
         .filter((i) => !i.complete || i.naturalWidth === 0 || !i.getAttribute("width"))
         .map((i) => i.src),
     );
     console.log(
       `${name}: horizontal overflow ${overflow}px, images missing or unsized: ${badImages.length ? badImages.join(", ") : "none"}`,
     );
-    // Chrome's fullPage capture stitches the sticky reveal footer wrongly; a viewport as tall as the
-    // page shows it where it ends up instead.
-    const full = await page.evaluate(() => document.documentElement.scrollHeight);
-    await page.setViewportSize({ width, height: full });
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: join(out, `${name}.png`) });
+    await stitch(page, join(out, `${name}.png`), height);
     await ctx.close();
   }
 
+  for (const [name, width, height, dpr] of [["install", 1440, 900, 1]]) {
+    const ctx = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: dpr,
+      colorScheme: "dark",
+    });
+    const page = await ctx.newPage();
+    page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
+    page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
+    const res = await page.goto(`${SITE_URL}install/`, { waitUntil: "networkidle" });
+    console.log(
+      `install: HTTP ${res?.status()}, h1 "${await page.locator("h1").getAttribute("aria-label")}"`,
+    );
+    await page.waitForTimeout(1500);
+    await showAll(page);
+    await stitch(page, join(out, `${name}.png`), height);
+    await ctx.close();
+  }
+
+  // About 25 s: the hero and its live demo playing a full loop, then a smooth scroll through the
+  // pinned features, the steps and the strip to the footer.
   const videoDir = join(out, "video");
   rmSync(videoDir, { recursive: true, force: true });
   const ctx = await browser.newContext({
@@ -153,13 +236,32 @@ async function preview(out) {
     recordVideo: { dir: videoDir, size: { width: 1280, height: 800 } },
   });
   const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(`video: ${e.message}`));
   await page.goto(SITE_URL);
-  await page.waitForTimeout(3000);
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  for (let y = 0; y <= height; y += 40) {
-    await page.mouse.wheel(0, 40);
-    await page.waitForTimeout(45);
-  }
+  await page.mouse.move(640, 300);
+  await page.waitForTimeout(2500);
+  // Scrolls in the page on its own clock (headless wheel events run slower than real time).
+  const scrollTo = (top, ms) =>
+    page.evaluate(
+      ([top, ms]) =>
+        new Promise((done) => {
+          const from = window.scrollY;
+          const start = performance.now();
+          const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+          const step = (now) => {
+            const t = Math.min(1, (now - start) / ms);
+            window.scrollTo({ top: from + (top - from) * ease(t), behavior: "instant" });
+            if (t < 1) requestAnimationFrame(step);
+            else done();
+          };
+          requestAnimationFrame(step);
+        }),
+      [top, ms],
+    );
+  await scrollTo(380, 1200);
+  await page.waitForTimeout(8000);
+  const height = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  await scrollTo(height, 13000);
   await page.waitForTimeout(1500);
   await ctx.close();
   const webm = join(videoDir, readdirSync(videoDir)[0]);

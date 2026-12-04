@@ -32,7 +32,7 @@ export function ChromeBackground() {
     <div
       aria-hidden
       data-chrome
-      className="pointer-events-none absolute inset-0 overflow-hidden bg-page"
+      className="pointer-events-none absolute inset-x-0 top-0 h-[min(100svh,960px)] overflow-hidden bg-page"
     >
       {live ? (
         <LiquidChrome
@@ -44,7 +44,7 @@ export function ChromeBackground() {
           detail={3}
           thickness={1.2}
           roughness={0.22}
-          exposure={0.85}
+          exposure={0.7}
           tilt={0.5}
           interactive={false}
           maxDevicePixelRatio={1.5}
@@ -61,7 +61,7 @@ export function ChromeBackground() {
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(70% 55% at 50% 30%, rgb(9 9 10 / 0.82), rgb(9 9 10 / 0.5) 60%, rgb(9 9 10 / 0.35) 80%), linear-gradient(180deg, rgb(9 9 10 / 0.2) 0%, rgb(9 9 10 / 0) 30%, rgb(9 9 10 / 0.6) 62%, #09090a 82%)",
+            "radial-gradient(70% 55% at 50% 32%, rgb(9 9 10 / 0.88), rgb(9 9 10 / 0.62) 60%, rgb(9 9 10 / 0.5) 80%), linear-gradient(180deg, rgb(9 9 10 / 0.35) 0%, rgb(9 9 10 / 0.2) 30%, rgb(9 9 10 / 0.75) 60%, #09090a 85%)",
         }}
       />
     </div>

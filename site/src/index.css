@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The live demo in public/demo is the app's own build, with its own styles. */
+@source not "../public/demo";
 
 /*
  * Token values copied from DESIGN.md (Tokens, Materials). The site is dark only: it shows the dark
@@ -90,29 +92,40 @@ body {
   transform: scale(0.97);
 }
 
-/*
- * Sections fade in once (opacity and 8 px) as they scroll into view. Hidden only when JavaScript
- * runs (html.js), so the page reads without it, and never under Reduce Motion.
- */
-html.js [data-reveal] {
-  opacity: 0;
-  transform: translateY(8px);
-  transition:
-    opacity 400ms ease-out,
-    transform 400ms ease-out;
+/* The hand-written note by the hero demo: macOS's own handwriting faces, no web font. */
+@utility font-hand {
+  font-family: "Bradley Hand", "Noteworthy", "Segoe Print", "Comic Sans MS", cursive;
+  font-weight: 700;
 }
-html.js [data-reveal][data-shown] {
-  opacity: 1;
-  transform: none;
+
+/* The points strip: two copies of the list, moved one copy's width, so the loop is seamless. */
+.marquee-track {
+  animation: marquee 48s linear infinite;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.js [data-reveal] {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
   .press:active {
     transform: none;
+  }
+  .marquee {
+    mask-image: none;
+  }
+  .marquee-track {
+    animation: none;
+    width: auto;
+    justify-content: center;
+  }
+  .marquee-copy {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 0.75rem;
+  }
+  .marquee-copy[aria-hidden] {
+    display: none;
   }
 }
