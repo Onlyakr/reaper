@@ -75,14 +75,8 @@ export function PortsTab() {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search by port or process"
           aria-label="Search listening ports"
-          className="h-7 rounded-control bg-surface text-body md:text-body"
         />
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-control text-body"
-          onClick={() => refresh()}
-        >
+        <Button variant="secondary" onClick={() => refresh()}>
           Refresh
         </Button>
       </div>
@@ -92,17 +86,12 @@ export function PortsTab() {
           className="flex shrink-0 items-center justify-between gap-3 rounded-control border border-danger/40 px-3 py-2 text-body text-danger"
         >
           <span className="min-w-0 truncate">Could not list listening ports: {state.reason}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-control text-body"
-            onClick={() => refresh()}
-          >
+          <Button variant="outline" onClick={() => refresh()}>
             Retry
           </Button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border bg-surface">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border">
         {state.status === "loaded" && visible.length === 0 ? (
           <p className="flex h-full items-center justify-center text-body text-fg-muted">
             {ports.length === 0 ? "No listening ports" : "No matches"}
@@ -150,7 +139,7 @@ function PortRow({
   return (
     <li
       {...cursorProps}
-      className={`group flex h-9 items-center gap-3 border-b px-3 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-accent/10" : ""}`}
+      className={`group flex h-13 items-center gap-3 border-b px-4 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-hover" : ""}`}
     >
       <RowCheckbox
         name={`${port.processName} on port ${port.port}`}

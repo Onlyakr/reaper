@@ -4,7 +4,7 @@ import { moveCursor } from "./keymap";
 
 /** Ring on the active row while the list has keyboard focus. No transition: keys move it at once. */
 export const ACTIVE_ROW =
-  "group-focus-visible/list:data-active:ring-2 group-focus-visible/list:data-active:ring-inset group-focus-visible/list:data-active:ring-accent";
+  "group-focus-visible/list:data-active:ring-2 group-focus-visible/list:data-active:ring-inset group-focus-visible/list:data-active:ring-ring";
 
 /** Spread onto a row's `<li>`, with `ACTIVE_ROW` in its classes. */
 export interface RowCursorProps {

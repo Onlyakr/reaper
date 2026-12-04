@@ -132,7 +132,6 @@ export function AppsTab() {
         aria-label="Search Apps"
         spellCheck={false}
         autoComplete="off"
-        className="h-7 rounded-control bg-surface text-body md:text-body"
       />
       {error && (
         <div
@@ -145,10 +144,10 @@ export function AppsTab() {
           </Button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border bg-surface">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border">
         {showSkeleton && <SkeletonRows />}
         {apps && visible.length === 0 && (
-          <p className="px-3 py-2.5 text-body text-fg-muted">
+          <p className="px-4 py-3 text-body text-fg-muted">
             {apps.length === 0 ? "No running Apps" : "No Apps match your search"}
           </p>
         )}
@@ -171,7 +170,7 @@ export function AppsTab() {
       </div>
       <BulkActionBar count={selected.size} busy={bulk.busy} onClear={clear}>
         <Button
-          size="xs"
+          size="sm"
           variant="ghost"
           disabled={bulk.busy || chosen.length === (apps ?? []).length}
           onClick={quitOthers}
@@ -179,7 +178,7 @@ export function AppsTab() {
           Quit all except selected
         </Button>
         <Button
-          size="xs"
+          size="sm"
           variant="ghost"
           disabled={bulk.busy}
           onClick={forceQuitSelected}
@@ -187,12 +186,7 @@ export function AppsTab() {
         >
           Force Quit
         </Button>
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={bulk.busy}
-          onClick={() => endAll(chosen, false)}
-        >
+        <Button size="sm" variant="end" disabled={bulk.busy} onClick={() => endAll(chosen, false)}>
           {bulk.busy ? "Quitting…" : `Quit ${countOf(chosen.length, APP)}`}
         </Button>
       </BulkActionBar>
@@ -223,7 +217,7 @@ function AppRow({
   return (
     <li
       {...cursorProps}
-      className={`group flex h-10 items-center gap-2.5 border-b px-3 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-accent/10" : ""}`}
+      className={`group flex h-13 items-center gap-3 border-b px-4 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-hover" : ""}`}
     >
       <RowCheckbox name={app.name} checked={selected} selectable onToggle={onToggle} />
       <AppIcon app={app} />
@@ -234,7 +228,7 @@ function AppRow({
             <span
               title="Frontmost App"
               aria-label="Frontmost"
-              className="size-1.5 shrink-0 rounded-full bg-accent"
+              className="size-1.5 shrink-0 rounded-full bg-success"
             />
           )}
           {app.hidden && <span className="shrink-0 text-caption text-fg-muted">Hidden</span>}
@@ -274,12 +268,12 @@ function AppRow({
 
 function AppIcon({ app }: { app: RunningApp }) {
   if (app.icon) {
-    return <img src={app.icon} alt="" draggable={false} className="size-8 shrink-0" />;
+    return <img src={app.icon} alt="" draggable={false} className="size-7.5 shrink-0" />;
   }
   return (
     <span
       aria-hidden
-      className="flex size-8 shrink-0 items-center justify-center rounded-control bg-muted text-body font-medium text-fg-muted"
+      className="flex size-7.5 shrink-0 items-center justify-center rounded-control bg-muted text-body font-medium text-fg-muted"
     >
       {app.name.charAt(0).toLocaleUpperCase()}
     </span>
@@ -290,8 +284,8 @@ function SkeletonRows() {
   return (
     <div aria-busy aria-label="Loading Apps">
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="flex h-10 items-center gap-2.5 border-b px-3 last:border-b-0">
-          <Skeleton className="size-8 rounded-control" />
+        <div key={index} className="flex h-13 items-center gap-3 border-b px-4 last:border-b-0">
+          <Skeleton className="size-7.5 rounded-control" />
           <div className="flex flex-1 flex-col gap-1">
             <Skeleton className="h-3 w-1/3" />
             <Skeleton className="h-2.5 w-16" />

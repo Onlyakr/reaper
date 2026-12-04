@@ -68,14 +68,8 @@ export function ProcessesTab() {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search by name or PID"
           aria-label="Search processes"
-          className="h-7 rounded-control bg-surface text-body md:text-body"
         />
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-control text-body"
-          onClick={() => refresh()}
-        >
+        <Button variant="secondary" onClick={() => refresh()}>
           Refresh
         </Button>
       </div>
@@ -86,17 +80,12 @@ export function ProcessesTab() {
           className="flex shrink-0 items-center justify-between gap-3 rounded-control border border-danger/40 px-3 py-2 text-body text-danger"
         >
           <span className="min-w-0 truncate">Could not list processes: {error}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-control text-body"
-            onClick={() => refresh()}
-          >
+          <Button variant="outline" onClick={() => refresh()}>
             Retry
           </Button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border bg-surface">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border">
         {showSkeleton && <SkeletonRows />}
         {processes !== null && visible.length === 0 ? (
           <p className="flex h-full items-center justify-center text-body text-fg-muted">
@@ -152,7 +141,7 @@ function SortControl({
               role="radio"
               aria-checked={checked}
               onClick={() => onChange(option.value)}
-              className={`h-5 rounded-[4px] px-2.5 text-caption font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent ${checked ? "bg-background text-fg shadow-sm" : "text-fg-muted hover:text-fg"}`}
+              className={`h-5 rounded-[4px] px-2.5 text-caption font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${checked ? "bg-background text-fg shadow-sm" : "text-fg-muted hover:text-fg"}`}
             >
               {option.label}
             </button>
@@ -183,7 +172,7 @@ function ProcessRow({
   return (
     <li
       {...cursorProps}
-      className={`group flex h-9 items-center gap-3 border-b px-3 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-accent/10" : ""}`}
+      className={`group flex h-13 items-center gap-3 border-b px-4 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-hover" : ""}`}
     >
       <RowCheckbox
         name={`${process.name} (PID ${process.pid})`}
@@ -220,7 +209,7 @@ function SkeletonRows() {
   return (
     <div aria-busy aria-label="Loading processes">
       {Array.from({ length: 8 }, (_, index) => (
-        <div key={index} className="flex h-9 items-center gap-3 border-b px-3 last:border-b-0">
+        <div key={index} className="flex h-13 items-center gap-3 border-b px-4 last:border-b-0">
           <div className="flex flex-1 flex-col gap-1">
             <Skeleton className="h-3 w-1/3" />
             <Skeleton className="h-2.5 w-24" />

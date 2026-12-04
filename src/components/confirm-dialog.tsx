@@ -20,10 +20,7 @@ export interface ConfirmRequest {
   onConfirm: () => void;
 }
 
-const TONE = {
-  danger: "bg-danger text-white hover:bg-danger/90",
-  warning: "bg-warning text-white hover:bg-warning/90",
-} as const;
+const TONE = { danger: "end", warning: "warning" } as const;
 
 /** A confirm for a destructive action. Open while `request` is set. */
 export function ConfirmDialog({
@@ -59,10 +56,8 @@ export function ConfirmDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel ref={cancelRef} size="sm">
-            Cancel
-          </AlertDialogCancel>
-          <AlertDialogAction size="sm" className={TONE[shown?.tone ?? "danger"]} onClick={confirm}>
+          <AlertDialogCancel ref={cancelRef}>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant={TONE[shown?.tone ?? "danger"]} onClick={confirm}>
             {shown?.confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -11,10 +11,10 @@ export function BulkKillControls({ bulk }: { bulk: BulkKill }) {
     <>
       <BulkActionBar count={bulk.selected.size} busy={bulk.busy} onClear={bulk.clear}>
         <Button
-          size="xs"
+          size="sm"
+          variant="end"
           disabled={bulk.busy || bulk.targets.length === 0}
           onClick={bulk.killSelected}
-          className="bg-danger text-white hover:bg-danger/90"
         >
           {bulk.busy ? "Killing…" : `Kill ${countOf(bulk.targets.length, PROCESS)}`}
         </Button>
