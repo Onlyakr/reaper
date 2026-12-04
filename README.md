@@ -10,13 +10,19 @@ Needs macOS 13+ on Apple Silicon.
 
 1. Download `Reaper.zip` from the latest [GitHub Release](https://github.com/Onlyakr/reaper/releases), or build it yourself with `vp run release` (writes `dist-release/Reaper.zip`).
 2. Unzip it and move `Reaper.app` to `/Applications`.
-3. Reaper is ad-hoc signed and not notarized, so macOS blocks the first open. Right-click `Reaper.app` and choose **Open**, or open it once and then click **Open Anyway** in System Settings > Privacy & Security.
+3. Check the download (optional): `shasum -a 256 Reaper.zip` should match `Reaper.zip.sha256` on the Release page.
+4. Reaper is ad-hoc signed and not notarized (no paid Apple Developer ID), so macOS blocks the first open:
+   - **macOS 15 and later:** open `Reaper.app` once and close the warning, then go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**, and confirm with your password.
+   - **macOS 13 and 14:** right-click `Reaper.app`, choose **Open**, then **Open** again.
+5. Keep Reaper in `/Applications`: launch at login refuses to turn on while Reaper runs from Downloads.
 
-From a terminal instead of step 3:
+From a terminal instead of step 4:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Reaper.app
 ```
+
+Reaper never connects to the network and collects no data.
 
 ## Setup
 
