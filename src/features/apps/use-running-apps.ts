@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { latestOnly } from "@/lib/latest-only";
 import { listApps, onAppsChanged, type RunningApp } from "@/lib/commands";
 
 const SKELETON_DELAY_MS = 150;
@@ -16,22 +17,18 @@ export function useRunningApps(): RunningAppsState {
   const [apps, setApps] = useState<RunningApp[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
-  const latestRequest = useRef(0);
+  const [latest] = useState(latestOnly);
 
   const refresh = useCallback(() => {
-    const request = ++latestRequest.current;
-    listApps().then(
+    void latest(
+      listApps(),
       (next) => {
-        if (request !== latestRequest.current) return;
         setApps(next);
         setError(null);
       },
-      (reason: unknown) => {
-        if (request !== latestRequest.current) return;
-        setError(String(reason));
-      },
+      (reason) => setError(String(reason)),
     );
-  }, []);
+  }, [latest]);
 
   useEffect(() => {
     refresh();

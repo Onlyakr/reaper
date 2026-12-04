@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { EndOutcome } from "@/lib/commands";
 
@@ -22,8 +22,25 @@ interface Exit<T> {
  */
 export function useRowExit<T extends { pid: number }>(keyOf: (row: T) => string | number) {
   const [leaving, setLeaving] = useState<ReadonlyMap<number, Exit<T>>>(() => new Map());
+  const timers = useRef(new Set<number>());
+
+  // A tab unmounts when it is left; an exit still on its way out has no rows left to finish.
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const timer of pending) window.clearTimeout(timer);
+      pending.clear();
+    };
+  }, []);
 
   const exit = useCallback((pid: number, rows: readonly T[], finish: () => unknown) => {
+    const later = (run: () => void, ms: number) => {
+      const timer = window.setTimeout(() => {
+        timers.current.delete(timer);
+        run();
+      }, ms);
+      timers.current.add(timer);
+    };
     const update = (change: (next: Map<number, Exit<T>>) => void) =>
       setLeaving((current) => {
         const next = new Map(current);
@@ -33,9 +50,9 @@ export function useRowExit<T extends { pid: number }>(keyOf: (row: T) => string 
     const snapshot = rows.flatMap((row, index) => (row.pid === pid ? [{ row, index }] : []));
     const { mark, collapse } = exitTimings(reducedMotion());
     update((next) => next.set(pid, { rows: snapshot, phase: "ended" }));
-    window.setTimeout(() => {
+    later(() => {
       update((next) => next.set(pid, { rows: snapshot, phase: "collapsing" }));
-      window.setTimeout(() => {
+      later(() => {
         void Promise.resolve(finish())
           .catch(() => undefined)
           .then(() => update((next) => next.delete(pid)));
@@ -52,5 +69,3 @@ export function useRowExit<T extends { pid: number }>(keyOf: (row: T) => string 
 
   return { exit, render, phaseOf };
 }
-
-export type RowExit<T extends { pid: number }> = ReturnType<typeof useRowExit<T>>;

@@ -46,6 +46,7 @@ export function AppsTab() {
   const cursor = useRowCursor(visible.map((app) => app.pid));
   const activeApp = visible.find((app) => app.pid === cursor.active) ?? null;
   const rowExit = useRowExit(pidOf);
+  const rows = rowExit.render(visible);
   const leave = (pid: number) => rowExit.exit(pid, visible, () => removeApp(pid));
 
   const end = (app: RunningApp, force: boolean) => {
@@ -171,16 +172,16 @@ export function AppsTab() {
       {error && <ListError onRetry={refresh}>Could not list Apps: {error}</ListError>}
       <ListArea>
         {showSkeleton && <SkeletonRows label="Loading Apps" icon />}
-        {apps && visible.length === 0 && (
+        {apps && rows.length === 0 && (
           <ListMessage>
             {apps.length === 0
               ? "No Apps are open. Open an App and it shows up here."
               : `No App matches “${query.trim()}”. Esc clears the search.`}
           </ListMessage>
         )}
-        {visible.length > 0 && (
+        {rows.length > 0 && (
           <ul aria-label="Open Apps" {...cursor.listProps}>
-            {rowExit.render(visible).map((app) => (
+            {rows.map((app) => (
               <AppRow
                 key={app.pid}
                 app={app}

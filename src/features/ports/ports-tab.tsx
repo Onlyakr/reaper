@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { RollingNumber } from "@/components/rolling-number";
 import { Button } from "@/components/ui/button";
 import { listListeningPorts, type ListeningPort } from "@/lib/commands";
+import { latestOnly } from "@/lib/latest-only";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
 import { ACCESS_WORD } from "@/features/kill/access-word";
 import { AccessChip, KillRowAction } from "@/features/kill/kill-row-action";
@@ -32,14 +33,16 @@ const rowKey = (port: ListeningPort) => `${port.pid}-${port.address}-${port.port
 export function PortsTab() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [query, setQuery] = useState("");
+  const [latest] = useState(latestOnly);
 
   const refresh = useCallback(
     () =>
-      listListeningPorts().then(
+      latest(
+        listListeningPorts(),
         (ports) => setState({ status: "loaded", ports }),
-        (error: unknown) => setState({ status: "failed", reason: String(error) }),
+        (error) => setState({ status: "failed", reason: String(error) }),
       ),
-    [],
+    [latest],
   );
 
   useEffect(() => {
@@ -56,6 +59,7 @@ export function PortsTab() {
   const visible = useMemo(() => searchPorts(ports, query), [ports, query]);
 
   const rowExit = useRowExit(rowKey);
+  const rows = rowExit.render(visible);
   const onEnded = (pid: number) => rowExit.exit(pid, visible, refresh);
   const { confirming, killing, requestKill, cancel, kill } = useKill(refresh, onEnded);
   const killable = useMemo(
@@ -118,15 +122,16 @@ export function PortsTab() {
         </ListError>
       )}
       <ListArea>
-        {state.status === "loaded" && visible.length === 0 ? (
+        {state.status === "loaded" && rows.length === 0 && (
           <ListMessage>
             {ports.length === 0
               ? "Nothing is listening on a port. Start a dev server and it shows up here."
               : `No port or program matches “${query.trim()}”. Esc clears the search.`}
           </ListMessage>
-        ) : (
+        )}
+        {rows.length > 0 && (
           <ul aria-label="Listening Ports" {...cursor.listProps}>
-            {rowExit.render(visible).map((port) => (
+            {rows.map((port) => (
               <PortRow
                 key={rowKey(port)}
                 port={port}
