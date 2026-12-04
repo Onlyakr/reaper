@@ -20,11 +20,11 @@ export function BulkActionBar({
   return (
     <section
       aria-label="Selected rows"
-      className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 rounded-panel border bg-surface px-3 py-1.5"
+      className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 rounded-panel border bg-raised px-3 py-1.5"
     >
       <span className="min-w-0 flex-1 truncate text-body text-fg-muted">{count} selected</span>
       <Button
-        size="icon-xs"
+        size="icon-sm"
         variant="ghost"
         disabled={busy}
         onClick={onClear}

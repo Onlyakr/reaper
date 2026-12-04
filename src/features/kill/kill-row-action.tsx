@@ -28,7 +28,7 @@ export function KillRowAction({
       <Tooltip>
         <TooltipTrigger
           aria-label={`Protected: ${reason}`}
-          className="flex shrink-0 items-center gap-1 rounded-control px-1 text-caption text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="flex shrink-0 items-center gap-1 rounded-control px-1 text-caption text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon icon={LockIcon} size={14} strokeWidth={1.8} aria-hidden />
           <span>Protected</span>

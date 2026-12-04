@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { BackIcon, Icon } from "@/components/icons";
+import { ShortcutKeys } from "@/components/shortcut-keys";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -31,7 +31,7 @@ function firstValue(value: number | readonly number[]): number {
 
 function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex min-h-9 flex-col justify-center gap-1 px-3 py-2">
+    <div className="flex min-h-13 flex-col justify-center gap-1 px-4 py-2.5">
       <div className="flex items-center justify-between gap-3">
         <span className="text-body text-fg">{label}</span>
         {children}
@@ -130,7 +130,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
             {error}
           </div>
         )}
-        <div className="divide-y divide-border rounded-panel border bg-surface">
+        <div className="divide-y divide-border rounded-panel border bg-raised">
           <Row label="Open at login">
             <Switch
               aria-label="Open Reaper at login"
@@ -170,7 +170,8 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 </p>
               ) : recorder.kind === "listening" ? (
                 <p className="text-caption text-fg-muted">
-                  Press a key with ⌘, ⌥ or ⌃. Esc to cancel.
+                  Press a key with <ShortcutKeys keys={["⌘"]} />, <ShortcutKeys keys={["⌥"]} /> or{" "}
+                  <ShortcutKeys keys={["⌃"]} />. <ShortcutKeys keys="escape" /> to cancel.
                 </p>
               ) : null
             }
@@ -178,11 +179,10 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
             <div className="flex items-center gap-1">
               <Button
                 variant="outline"
-                size="sm"
                 aria-label={`Shortcut ${shortcutLabel}. Press to record a new one`}
                 aria-pressed={recorder.kind === "listening"}
                 disabled={settings === null || recorder.kind === "saving"}
-                className="min-w-24 rounded-control text-body data-[listening]:border-accent"
+                className="min-w-24 data-[listening]:border-ring"
                 data-listening={recorder.kind === "listening" ? "" : undefined}
                 onClick={() => {
                   setShortcutError(null);
@@ -198,18 +198,13 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 }}
               >
                 {recorder.kind === "idle" ? (
-                  <Kbd className="bg-transparent text-body text-fg">{shortcutLabel}</Kbd>
+                  <ShortcutKeys keys={settings?.shortcut.shortcut ?? []} />
                 ) : (
                   <span className="text-fg-muted">{shortcutLabel}</span>
                 )}
               </Button>
               {settings !== null && settings.shortcut.shortcut !== DEFAULT_SHORTCUT && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-control text-body"
-                  onClick={() => saveShortcut(DEFAULT_SHORTCUT, "⌥⌘K")}
-                >
+                <Button variant="ghost" onClick={() => saveShortcut(DEFAULT_SHORTCUT, "⌥⌘K")}>
                   Reset
                 </Button>
               )}

@@ -47,16 +47,16 @@ export function App() {
           data-tauri-drag-region
           className="relative flex h-12 shrink-0 items-center justify-center px-12 in-data-[window=normal]:pl-20"
         >
-          <TabsList className="w-full max-w-64">
+          <TabsList className="w-full max-w-72">
             {TABS.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value} className="text-body">
+              <TabsTrigger key={tab.value} value={tab.value}>
                 {tab.label}
               </TabsTrigger>
             ))}
           </TabsList>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label="Settings"
             className="absolute right-3"
             onClick={() => setSettingsOpen(true)}

@@ -37,7 +37,7 @@ export function KillButton({
       disabled={killing}
       onClick={onKill}
       aria-label={`${elevate ? "Kill as admin" : "Kill"} ${name} (PID ${pid})`}
-      className={`shrink-0 rounded-control text-caption ${tone} focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 ${killing ? "opacity-100" : "opacity-0"}`}
+      className={`shrink-0 ${tone} focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 ${killing ? "opacity-100" : "opacity-0"}`}
     >
       {killing ? "Killing…" : elevate ? "Kill as admin…" : "Kill"}
     </Button>

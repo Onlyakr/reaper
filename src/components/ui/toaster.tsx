@@ -6,8 +6,7 @@ export function Toaster() {
       theme="system"
       position="bottom-center"
       toastOptions={{
-        className:
-          "!rounded-panel !border-border !bg-surface !text-fg !text-body !backdrop-blur-xl",
+        className: "!rounded-panel !border-border !bg-popover !text-fg !text-body",
       }}
     />
   );
