@@ -170,7 +170,15 @@ In a confirm, focus starts on Cancel and Return presses the focused button.
 
 ## Motion
 
-Short and functional, 100 to 150 ms ease-out. A row that ends fades and collapses in 150 ms; tab content cross-fades in 120 ms; floating surfaces fade and scale from 0.98. Rows highlight instantly. No motion on keyboard selection. Respect Reduce Motion.
+Short and functional, 100 to 150 ms ease-out. Rows highlight instantly. No motion on keyboard selection. Reduce Motion turns every one of these off (a CSS net in `src/index.css`; JavaScript motion checks the setting itself).
+
+| Moment                       | Motion                                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| A row ends                   | Fades and collapses, 150 ms                                                                                                             |
+| Tab switch                   | The new tab's content fades in, 120 ms, opacity only (no layout shift). A switch that comes within 120 ms of the last one shows at once |
+| Rows get selected            | The action bar slides up 8 px and fades in, 150 ms; it reverses when the selection clears and can be caught mid-way                     |
+| A material button is pressed | Scales to 0.97 (default, secondary, end, warning). Flat buttons keep a 1 px nudge; rows and menu items do not scale                     |
+| A floating surface opens     | Fades and scales from 0.98                                                                                                              |
 
 ## Sound
 
