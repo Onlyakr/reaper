@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { RollingNumber } from "@/components/rolling-number";
 import { Button } from "@/components/ui/button";
 import { listListeningPorts, type ListeningPort } from "@/lib/commands";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
@@ -14,6 +15,7 @@ import { ListArea, ListError, ListMessage, Row, RowText } from "@/features/list/
 import { SearchField } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { TabIntro } from "@/features/list/tab-intro";
+import type { ExitPhase } from "@/features/list/row-progress";
 import { useRowExit } from "@/features/list/use-row-exit";
 import { searchPorts } from "./search";
 
@@ -66,7 +68,10 @@ export function PortsTab() {
     query,
     setQuery,
     move: cursor.move,
-    active: activePort && { ...activePort, name: activePort.processName },
+    active:
+      activePort && !rowExit.phaseOf(activePort.pid)
+        ? { ...activePort, name: activePort.processName }
+        : null,
     bulk,
     killing,
     requestKill,
@@ -77,7 +82,13 @@ export function PortsTab() {
     <div className="flex h-full min-h-0 flex-col">
       <TabIntro
         title="Ports"
-        count={state.status === "loaded" ? `${ports.length} listening` : null}
+        count={
+          state.status === "loaded" ? (
+            <>
+              <RollingNumber value={ports.length} /> listening
+            </>
+          ) : null
+        }
       >
         Programs waiting for connections on a port, like a dev server on 3000. Kill ends the program
         so the port is free again.
@@ -113,7 +124,7 @@ export function PortsTab() {
                 key={rowKey(port)}
                 port={port}
                 cursorProps={cursor.rowProps(rowKey(port))}
-                leaving={rowExit.isLeaving(port.pid)}
+                exit={rowExit.phaseOf(port.pid)}
                 killing={killing.has(port.pid) || bulk.running.has(port.pid)}
                 selected={bulk.selected.has(port.pid)}
                 onToggle={() => bulk.toggle(port.pid)}
@@ -133,7 +144,7 @@ export function PortsTab() {
 function PortRow({
   port,
   cursorProps,
-  leaving,
+  exit,
   killing,
   selected,
   onToggle,
@@ -141,7 +152,7 @@ function PortRow({
 }: {
   port: ListeningPort;
   cursorProps: RowCursorProps;
-  leaving: boolean;
+  exit: ExitPhase | null;
   killing: boolean;
   selected: boolean;
   onToggle: () => void;
@@ -149,7 +160,7 @@ function PortRow({
 }) {
   const isProtected = port.access === "protected";
   return (
-    <Row cursorProps={cursorProps} selected={selected} leaving={leaving}>
+    <Row cursorProps={cursorProps} selected={selected} exit={exit}>
       <RowCheckbox
         name={`${port.processName} on port ${port.port}`}
         checked={selected}
@@ -174,6 +185,7 @@ function PortRow({
         access={port.access}
         protectedReason={port.protectedReason}
         killing={killing}
+        exit={exit}
         onKill={onKill}
       />
     </Row>
