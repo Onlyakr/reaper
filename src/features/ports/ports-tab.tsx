@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { listListeningPorts, type ListeningPort } from "@/lib/commands";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
-import { KillRowAction } from "@/features/kill/kill-row-action";
+import { AccessChip, KillRowAction } from "@/features/kill/kill-row-action";
 import { killRequestFor, useKill } from "@/features/kill/use-kill";
 import { BulkKillControls } from "@/features/kill/bulk-kill-controls";
 import { canSelectForKill, useBulkKill } from "@/features/kill/use-bulk-kill";
 import { useKillTabKeys } from "@/features/kill/use-kill-tab-keys";
-import { ACTIVE_ROW, useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
+import { useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
 import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
+import { ListArea, ListError, ListMessage, Row, RowText } from "@/features/list/row";
+import { SearchField } from "@/features/list/search-field";
+import { StatusBar } from "@/features/list/status-bar";
+import { TabIntro } from "@/features/list/tab-intro";
+import { useRowExit } from "@/features/list/use-row-exit";
 import { searchPorts } from "./search";
 
 type LoadState =
@@ -19,21 +22,25 @@ type LoadState =
   | { status: "loaded"; ports: ListeningPort[] }
   | { status: "failed"; reason: string };
 
+const rowKey = (port: ListeningPort) => `${port.pid}-${port.address}-${port.port}`;
+
 export function PortsTab() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [query, setQuery] = useState("");
 
-  const refresh = useCallback(() => {
-    listListeningPorts().then(
-      (ports) => setState({ status: "loaded", ports }),
-      (error: unknown) => setState({ status: "failed", reason: String(error) }),
-    );
-  }, []);
+  const refresh = useCallback(
+    () =>
+      listListeningPorts().then(
+        (ports) => setState({ status: "loaded", ports }),
+        (error: unknown) => setState({ status: "failed", reason: String(error) }),
+      ),
+    [],
+  );
 
   useEffect(() => {
-    refresh();
+    void refresh();
     const unlisten = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-      if (focused) refresh();
+      if (focused) void refresh();
     });
     return () => {
       void unlisten.then((stop) => stop());
@@ -43,14 +50,15 @@ export function PortsTab() {
   const ports = useMemo(() => (state.status === "loaded" ? state.ports : []), [state]);
   const visible = useMemo(() => searchPorts(ports, query), [ports, query]);
 
-  const { confirming, killing, requestKill, cancel, kill } = useKill(refresh);
+  const rowExit = useRowExit(rowKey);
+  const onEnded = (pid: number) => rowExit.exit(pid, visible, refresh);
+  const { confirming, killing, requestKill, cancel, kill } = useKill(refresh, onEnded);
   const killable = useMemo(
     () => ports.map((port) => ({ pid: port.pid, name: port.processName, access: port.access })),
     [ports],
   );
-  const bulk = useBulkKill(killable, refresh);
+  const bulk = useBulkKill(killable, refresh, onEnded);
   const searchRef = useRef<HTMLInputElement>(null);
-  const rowKey = (port: ListeningPort) => `${port.pid}-${port.address}-${port.port}`;
   const cursor = useRowCursor(visible.map(rowKey));
   const activePort = visible.find((port) => rowKey(port) === cursor.active) ?? null;
   useKillTabKeys({
@@ -66,55 +74,57 @@ export function PortsTab() {
   });
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <div className="flex shrink-0 gap-2">
-        <Input
+    <div className="flex h-full min-h-0 flex-col">
+      <TabIntro
+        title="Ports"
+        count={state.status === "loaded" ? `${ports.length} listening` : null}
+      >
+        Programs waiting for connections on a port, like a dev server on 3000. Kill ends the program
+        so the port is free again.
+      </TabIntro>
+      <div className="flex shrink-0 gap-2 px-4 pb-3">
+        <SearchField
           ref={searchRef}
-          type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search by port or process"
-          aria-label="Search listening ports"
+          onChange={setQuery}
+          placeholder="Search by port or name"
+          label="Search Ports"
         />
-        <Button variant="secondary" onClick={() => refresh()}>
+        <Button variant="secondary" onClick={() => void refresh()}>
           Refresh
         </Button>
       </div>
       {state.status === "failed" && (
-        <div
-          role="alert"
-          className="flex shrink-0 items-center justify-between gap-3 rounded-control border border-danger/40 px-3 py-2 text-body text-danger"
-        >
-          <span className="min-w-0 truncate">Could not list listening ports: {state.reason}</span>
-          <Button variant="outline" onClick={() => refresh()}>
-            Retry
-          </Button>
-        </div>
+        <ListError onRetry={() => void refresh()}>
+          Could not list Listening Ports: {state.reason}
+        </ListError>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border">
+      <ListArea>
         {state.status === "loaded" && visible.length === 0 ? (
-          <p className="flex h-full items-center justify-center text-body text-fg-muted">
-            {ports.length === 0 ? "No listening ports" : "No matches"}
-          </p>
+          <ListMessage>
+            {ports.length === 0
+              ? "Nothing is listening on a port. Start a dev server and it shows up here."
+              : `No port or program matches “${query.trim()}”. Esc clears the search.`}
+          </ListMessage>
         ) : (
-          <TooltipProvider delay={300}>
-            <ul aria-label="Listening ports" {...cursor.listProps}>
-              {visible.map((port) => (
-                <PortRow
-                  key={rowKey(port)}
-                  port={port}
-                  cursorProps={cursor.rowProps(rowKey(port))}
-                  killing={killing.has(port.pid) || bulk.running.has(port.pid)}
-                  selected={bulk.selected.has(port.pid)}
-                  onToggle={() => bulk.toggle(port.pid)}
-                  onKill={() => requestKill(killRequestFor({ ...port, name: port.processName }))}
-                />
-              ))}
-            </ul>
-          </TooltipProvider>
+          <ul aria-label="Listening Ports" {...cursor.listProps}>
+            {rowExit.render(visible).map((port) => (
+              <PortRow
+                key={rowKey(port)}
+                port={port}
+                cursorProps={cursor.rowProps(rowKey(port))}
+                leaving={rowExit.isLeaving(port.pid)}
+                killing={killing.has(port.pid) || bulk.running.has(port.pid)}
+                selected={bulk.selected.has(port.pid)}
+                onToggle={() => bulk.toggle(port.pid)}
+                onKill={() => requestKill(killRequestFor({ ...port, name: port.processName }))}
+              />
+            ))}
+          </ul>
         )}
-      </div>
+      </ListArea>
       <BulkKillControls bulk={bulk} />
+      <StatusBar selected={bulk.selected.size} action="Kill" />
       <ConfirmKill request={confirming} onCancel={cancel} onConfirm={kill} />
     </div>
   );
@@ -123,13 +133,15 @@ export function PortsTab() {
 function PortRow({
   port,
   cursorProps,
+  leaving,
   killing,
   selected,
   onToggle,
   onKill,
 }: {
-  cursorProps: RowCursorProps;
   port: ListeningPort;
+  cursorProps: RowCursorProps;
+  leaving: boolean;
   killing: boolean;
   selected: boolean;
   onToggle: () => void;
@@ -137,10 +149,7 @@ function PortRow({
 }) {
   const isProtected = port.access === "protected";
   return (
-    <li
-      {...cursorProps}
-      className={`group flex h-13 items-center gap-3 border-b px-4 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-hover" : ""}`}
-    >
+    <Row cursorProps={cursorProps} selected={selected} leaving={leaving}>
       <RowCheckbox
         name={`${port.processName} on port ${port.port}`}
         checked={selected}
@@ -152,22 +161,21 @@ function PortRow({
       >
         {port.port}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className={`truncate text-body leading-tight ${isProtected ? "text-fg-muted" : ""}`}>
-          {port.processName}
-        </span>
-        <span className="truncate font-mono text-caption leading-tight text-fg-muted">
+      <RowText name={port.processName} dimmed={isProtected}>
+        <AccessChip access={port.access} />
+        <span className="truncate">
           {port.address} · PID {port.pid}
         </span>
-      </div>
+      </RowText>
       <KillRowAction
         name={port.processName}
         pid={port.pid}
+        port={port.port}
         access={port.access}
         protectedReason={port.protectedReason}
         killing={killing}
         onKill={onKill}
       />
-    </li>
+    </Row>
   );
 }

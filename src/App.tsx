@@ -1,9 +1,18 @@
 import { useState } from "react";
 
-import { Icon, SettingsIcon } from "@/components/icons";
+import {
+  AppsIcon,
+  HelpIcon,
+  Icon,
+  PortsIcon,
+  ProcessesIcon,
+  SettingsIcon,
+} from "@/components/icons";
+import { ShortcutKeys } from "@/components/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/toaster";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AppsTab } from "@/features/apps/apps-tab";
 import { PortsTab } from "@/features/ports/ports-tab";
 import { ProcessesTab } from "@/features/processes/processes-tab";
@@ -14,12 +23,15 @@ import { TabKeysContext, createTabKeysSlot, useKeyboard } from "@/features/keybo
 import { hideWindow } from "@/lib/commands";
 
 const TABS = [
-  { value: "apps", label: "Apps" },
-  { value: "ports", label: "Ports" },
-  { value: "processes", label: "Processes" },
+  { value: "apps", label: "Apps", icon: AppsIcon },
+  { value: "ports", label: "Ports", icon: PortsIcon },
+  { value: "processes", label: "Processes", icon: ProcessesIcon },
 ] as const;
 
 type TabValue = (typeof TABS)[number]["value"];
+
+/** DESIGN.md: tooltips open after 600 ms. */
+const TOOLTIP_DELAY_MS = 600;
 
 export function App() {
   useShortcutFailure();
@@ -32,49 +44,93 @@ export function App() {
     onTab: (index) => setTab(TABS[index].value),
     onEscapeIdle: () => void hideWindow(),
   });
+  // Help arrives with #37, which opens its sheet from here.
+  const openHelp = () => undefined;
 
   return (
     <TabKeysContext value={tabKeys}>
-      {settingsOpen && <SettingsView onClose={() => setSettingsOpen(false)} />}
-      {/* Hidden, not unmounted, so each tab keeps its search and scroll while Settings is open. */}
-      <Tabs
-        value={tab}
-        onValueChange={(value: TabValue) => setTab(value)}
-        className="h-full gap-0"
-        hidden={settingsOpen}
-      >
-        <header
-          data-tauri-drag-region
-          className="relative flex h-12 shrink-0 items-center justify-center px-12 in-data-[window=normal]:pl-20"
+      <TooltipProvider delay={TOOLTIP_DELAY_MS}>
+        {settingsOpen && <SettingsView onClose={() => setSettingsOpen(false)} />}
+        {/* Hidden, not unmounted, so each tab keeps its search and scroll while Settings is open. */}
+        <Tabs
+          value={tab}
+          onValueChange={(value: TabValue) => setTab(value)}
+          className="h-full gap-0"
+          hidden={settingsOpen}
         >
-          <TabsList className="w-full max-w-72">
-            {TABS.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value}>
-                {tab.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Settings"
-            className="absolute right-3"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <Icon icon={SettingsIcon} />
-          </Button>
-        </header>
-        <TabsContent value="apps" className="mx-3 mb-3 min-h-0">
-          <AppsTab />
-        </TabsContent>
-        <TabsContent value="ports" className="mx-3 mb-3 min-h-0">
-          <PortsTab />
-        </TabsContent>
-        <TabsContent value="processes" className="mx-3 mb-3 min-h-0">
-          <ProcessesTab />
-        </TabsContent>
-      </Tabs>
+          <AppHeader onOpenHelp={openHelp} onOpenSettings={() => setSettingsOpen(true)} />
+          <TabsContent value="apps" className="min-h-0">
+            <AppsTab />
+          </TabsContent>
+          <TabsContent value="ports" className="min-h-0">
+            <PortsTab />
+          </TabsContent>
+          <TabsContent value="processes" className="min-h-0">
+            <ProcessesTab />
+          </TabsContent>
+        </Tabs>
+      </TooltipProvider>
       <Toaster />
     </TabKeysContext>
+  );
+}
+
+/** Traffic lights, the tabs (icon and name), then Help and Settings. The drag region. */
+function AppHeader({
+  onOpenHelp,
+  onOpenSettings,
+}: {
+  onOpenHelp: () => void;
+  onOpenSettings: () => void;
+}) {
+  return (
+    <header
+      data-tauri-drag-region
+      className="flex h-12 shrink-0 items-center gap-1.5 px-3 in-data-[window=normal]:pl-20"
+    >
+      <div data-tauri-drag-region className="flex min-w-0 flex-1 justify-center">
+        <TabsList>
+          {TABS.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value} className="px-2.5">
+              <Icon icon={tab.icon} strokeWidth={1.8} aria-hidden className="max-[440px]:hidden" />
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+      <HeaderButton label="Help" keys={["?"]} icon={HelpIcon} onClick={onOpenHelp} />
+      <HeaderButton
+        label="Settings"
+        keys="mod+comma"
+        icon={SettingsIcon}
+        onClick={onOpenSettings}
+      />
+    </header>
+  );
+}
+
+function HeaderButton({
+  label,
+  keys,
+  icon,
+  onClick,
+}: {
+  label: string;
+  keys: string | readonly string[];
+  icon: typeof HelpIcon;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<Button variant="secondary" size="icon" aria-label={label} onClick={onClick} />}
+      >
+        <Icon icon={icon} strokeWidth={1.8} />
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {label}
+        <ShortcutKeys keys={keys} />
+      </TooltipContent>
+    </Tooltip>
   );
 }

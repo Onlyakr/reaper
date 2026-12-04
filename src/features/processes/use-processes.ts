@@ -9,7 +9,7 @@ export interface ProcessesState {
   processes: ProcessInfo[] | null;
   error: string | null;
   showSkeleton: boolean;
-  refresh: () => void;
+  refresh: () => Promise<void>;
 }
 
 /**
@@ -24,7 +24,7 @@ export function useProcesses(sort: ProcessSort, limit: number): ProcessesState {
 
   const refresh = useCallback(() => {
     const request = ++latestRequest.current;
-    listProcesses(sort, limit).then(
+    return listProcesses(sort, limit).then(
       (next) => {
         if (request !== latestRequest.current) return;
         setProcesses(next);
@@ -38,12 +38,12 @@ export function useProcesses(sort: ProcessSort, limit: number): ProcessesState {
   }, [sort, limit]);
 
   useEffect(() => {
-    refresh();
+    void refresh();
     const unlisten = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-      if (focused) refresh();
+      if (focused) void refresh();
     });
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible") void refresh();
     }, AUTO_REFRESH_MS);
     return () => {
       window.clearInterval(timer);

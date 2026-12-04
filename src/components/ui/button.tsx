@@ -22,13 +22,13 @@ const buttonVariants = cva(
       size: {
         default:
           "h-7.5 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
-        /** Compact, for actions inside a row. */
-        xs: "h-6.5 gap-1 px-2.5 text-caption has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
-        sm: "h-6.5 gap-1 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
+        /** Compact, for actions inside a row. `hit-area` keeps them 28 x 28 px to the pointer. */
+        xs: "hit-area h-6.5 gap-1 px-2.5 text-caption has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "hit-area h-6.5 gap-1 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-9 gap-1.5 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         icon: "size-7.5",
-        "icon-xs": "size-6.5 [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-sm": "size-6.5",
+        "icon-xs": "hit-area size-6.5 [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-sm": "hit-area size-6.5",
         "icon-lg": "size-9",
       },
     },
