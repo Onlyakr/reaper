@@ -1,0 +1,3 @@
+# Makes site/ its own pnpm root, apart from the app's workspace one level up (Vercel builds it alone).
+packages:
+  - "."

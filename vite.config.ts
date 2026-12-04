@@ -30,11 +30,12 @@ export default defineConfig({
     "*.rs": "rustfmt --edition 2024",
   },
   fmt: {
-    ignorePatterns: ["src-tauri/target/**", "src-tauri/gen/**"],
+    ignorePatterns: ["src-tauri/target/**", "src-tauri/gen/**", "site/pnpm-lock.yaml"],
   },
   lint: {
     plugins: ["react", "typescript", "oxc"],
-    ignorePatterns: ["src-tauri/target/**", "src-tauri/gen/**"],
+    // site/ is its own package (Vercel builds it alone) and typechecks itself in `pnpm build`.
+    ignorePatterns: ["src-tauri/target/**", "src-tauri/gen/**", "site/**"],
     rules: {
       "react/rules-of-hooks": "error",
       "react/only-export-components": ["warn", { allowConstantExport: true }],
