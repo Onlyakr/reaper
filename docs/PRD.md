@@ -1,6 +1,6 @@
 # Reaper: Product Requirements
 
-Status: draft for v1 to v3. Published as the PRD issue on GitHub; this file is the source of truth.
+Status: v1 to v4 shipped. This file is the source of truth for scope; issue #1 is an older copy.
 
 ## Problem Statement
 
@@ -8,7 +8,7 @@ On macOS, ending things is scattered. To Quit an App I have to switch to it (or 
 
 ## Solution
 
-Reaper is a small macOS tool with one window (later a menu bar popover) that shows everything I might want to end, in three tabs:
+Reaper is a small macOS tool with one window that shows everything I might want to end, in three tabs:
 
 - **Apps**: running Apps with their icons. Quit one or several in a click, or Force Quit a frozen one.
 - **Ports**: Listening Ports with the Process behind each. Kill the Process holding a port in a click.
@@ -72,32 +72,23 @@ Own Processes end directly. Foreign Processes end after Elevation through macOS'
 
 ## Implementation Decisions
 
-- **Platform**: macOS only, Apple Silicon first. Tauri 2 with a React frontend. Reasons in ADR 0001.
-- **Two halves**: the Rust core owns every system call. The React UI never runs commands; it calls a small set of typed Tauri commands and listens to events. No Tauri shell plugin is exposed to the UI.
-- **Modules** (Rust core):
-  - **Apps**: list running Apps (PID, name, bundle id, icon, active, hidden), Quit and Force Quit by PID, and emit an "apps changed" event on App launch and termination. Thin wrapper over AppKit (`NSWorkspace`, `NSRunningApplication`).
-  - **Ports**: list Listening Ports by running `lsof` with fixed arguments and parsing its machine-readable output. The parser is a pure function.
-  - **Processes**: a snapshot of all Processes (PID, name, user, CPU, memory) from the `sysinfo` crate, sorted and trimmed.
-  - **Kill policy** (the deep module): given a Target and the current user, decide one of _refuse (Protected, with reason)_, _kill directly_ or _needs Elevation_. Pure, no system calls.
-  - **Killer**: carry out a Kill: `SIGTERM`, poll during the Grace Period, `SIGKILL` if needed, report the outcome. For Elevation it builds the `osascript ... with administrator privileges` call from a validated integer PID only.
-- **Command interface** (UI to core): list Apps, Quit App (PID, force), list Listening Ports, list Processes, Kill (PID). Each returns data or a typed error the UI can show.
-- **Outcome shape**: every end action returns one of _ended_, _ended after SIGKILL_, _refused (reason)_, _cancelled by user_, _failed (reason)_.
-- **Bulk actions** run Targets one by one through the same path and collect outcomes.
-- **Menu bar mode** (v3) uses Tauri's tray icon. By default Reaper is a normal window and the tray icon opens it; "Menu bar only" shows the window as a popover and hides the Dock icon (ADR 0003).
+- **Platform**: macOS 13 or later, Apple Silicon. Tauri 2 with a React UI (ADR 0001).
+- **Two halves**: the Rust core owns every system call. The UI calls typed Tauri commands and listens to events, nothing else. Modules, commands and safety rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
+- **Kill policy**: a pure decision per Target: refuse (Protected, with the reason), Kill directly, or needs Elevation.
+- **Outcome**: every end action returns one of _ended_, _ended after SIGKILL_, _refused (reason)_, _cancelled by user_, _failed (reason)_.
+- **Bulk actions** run Targets one by one through the same path and collect the outcomes.
+- **Window**: a normal window by default, with a menu bar icon; "Menu bar only" is an opt-in popover with no Dock icon (ADR 0003).
+- **Updates**: signed Updates from a fixed feed, checked at most once a day, and the check can be turned off (ADR 0005).
 
 ## Testing Decisions
 
-- A good test checks behavior through the public interface: given input, the result. It does not check how the code gets there, so refactors keep it green.
-- **Rust unit tests**: the `lsof` output parser (normal output, IPv4 and IPv6, several ports per Process, empty output, malformed lines), the Kill policy (Protected names and PIDs, Reaper's own PID, Own versus Foreign), the Elevation command builder (only digits reach the script), and Process sorting and trimming.
-- **Vitest**: pure UI logic only, such as search and sort of lists and bulk outcome summaries.
-- **No automated UI or end-to-end tests**: WKWebView on macOS has no WebDriver, and AppKit calls need a real session. Each pull request that touches behavior lists a manual check run in the real app.
-- Prior art: the owner's `pane` repo keeps the same small-suite rule: test only where a wrong result would cost data, safety or trust.
+A test checks behavior through the public interface, so refactors keep it green. Test only where a wrong result would end the wrong Process, leak the password or show wrong data. What gets tested is in [CONVENTIONS.md](CONVENTIONS.md#tests).
 
 ## Out of Scope
 
 - Windows and Linux.
 - Mac App Store distribution (the sandbox forbids ending other Apps' Processes).
-- Notarization and public distribution in v1 to v3; the build is for the owner's Mac.
+- Notarization. Reaper has no paid Apple Developer ID, so builds are ad-hoc signed.
 - Listening Ports owned by other users. `lsof` without root sees only Own Processes' sockets; showing system ports needs an elevated listing, which is a later idea.
 - UDP ports, network traffic, per-Process file handles.
 - Restarting Apps or Processes, scheduling Kills, or rules such as "Kill anything on port 3000 at login".
@@ -105,5 +96,5 @@ Own Processes end directly. Foreign Processes end after Elevation through macOS'
 
 ## Further Notes
 
-- Milestones: **v1** Apps and Ports, **v2** Processes, Elevation and bulk actions, **v3** menu bar, shortcut and login item. Tickets and status in [PLAN.md](PLAN.md) and the GitHub milestones.
+- Milestones and what is left: [PLAN.md](PLAN.md).
 - The name: Reaper ends things.

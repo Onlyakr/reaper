@@ -1,31 +1,18 @@
 # Reaper: Plan
 
-Scope is in [PRD.md](PRD.md) (issue #1). Each milestone ends with a build the owner uses daily. Live status: the GitHub milestones (percent done) and their issues. Work the frontier: any ticket whose blockers are closed.
+Scope is in [PRD.md](PRD.md). Live status is in the GitHub milestones and issues. Work the frontier: any open issue whose blockers are closed.
 
-## v1: Apps and Ports
+## Shipped
 
-| Issue | Ticket                                                                                               | Blocked by |
-| ----- | ---------------------------------------------------------------------------------------------------- | ---------- |
-| #2    | Scaffold: Tauri 2 + React + Vite+ window, tokens from DESIGN.md, `ready` script, CI, README commands | none       |
-| #3    | Apps tab: list running Apps with icons, live update on launch and quit                               | #2         |
-| #4    | Quit and Force Quit an App from its row, Force Quit confirmed, outcome toast                         | #3         |
-| #5    | Ports tab: list Listening Ports with search, `lsof` parser with tests                                | #2         |
-| #6    | Kill an Own Process from the Ports tab: Kill policy and killer with tests, confirm, outcome toast    | #5         |
-| #7    | Release build: installable `Reaper.app`, tag `v0.1.0`, GitHub Release                                | #4, #6     |
+| Milestone              | What                                                                                                                                                                                                 | Issues     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| v1: Apps and Ports     | Apps tab with Quit and Force Quit, Ports tab with Kill, Kill policy, installable `Reaper.app`                                                                                                        | #2 to #7   |
+| v2: Processes and bulk | Processes tab, Elevation (ADR 0002), end several Targets at once, full keyboard control                                                                                                              | #8 to #11  |
+| v3: Always at hand     | Menu bar icon, global shortcut, Settings with launch at login and Grace Period                                                                                                                       | #12 to #14 |
+| v4: Easy to use        | Opaque Ink window (ADR 0003), labelled actions and status words, Help and Welcome, accessibility, Commands (⌘K), sounds, Protected WebKit helpers (ADR 0004), demo mode, DMG, auto-update (ADR 0005) | #34 to #66 |
 
-## v2: Processes, Elevation, bulk
+## Left
 
-| Issue | Ticket                                                                            | Blocked by |
-| ----- | --------------------------------------------------------------------------------- | ---------- |
-| #8    | Processes tab: top CPU and memory, sort, search, Kill through the same path       | #6         |
-| #9    | Elevation: Kill a Foreign Process through the macOS admin dialog (ADR 0002)       | #6         |
-| #10   | Select several rows, end them together, "Quit all except selected", summary toast | #4, #6     |
-| #11   | Keyboard: shortcuts and focus walk from DESIGN.md                                 | #4, #6     |
-
-## v3: Always at hand
-
-| Issue | Ticket                                                 | Blocked by |
-| ----- | ------------------------------------------------------ | ---------- |
-| #12   | Menu bar mode: tray icon, popover window, no Dock icon | #7         |
-| #13   | Global shortcut to open Reaper from any App            | #12        |
-| #14   | Settings: launch at login, shortcut, Grace Period      | #12        |
+- Generate the updater signing key, put the public key in `src-tauri/tauri.conf.json` and the private key in the repository secrets. Until then the release workflow stops before building (ADR 0005).
+- Publish the first Release. v0.1.0 and v0.2.0 are still drafts, so the README's download link has nothing to offer yet.
+- Landing page (#45).
