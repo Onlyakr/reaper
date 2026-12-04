@@ -46,6 +46,13 @@ export function killProcess(pid: number, elevate: boolean): Promise<EndOutcome> 
   return invoke<EndOutcome>("kill_process", { pid, elevate });
 }
 
+// Demo mode
+
+/** True when Reaper was launched with `REAPER_DEMO=1` and shows sample data only. */
+export function isDemoMode(): Promise<boolean> {
+  return invoke<boolean>("is_demo_mode");
+}
+
 // Ports
 
 /** Mirrors `ClassifiedPort` in src-tauri/src/ports.rs. */

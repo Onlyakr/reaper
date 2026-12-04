@@ -41,6 +41,7 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 | `list_listening_ports`  |                  | `ListeningPort[]`                          |
 | `list_processes`        | `sort`, `limit`  | `ProcessInfo[]`                            |
 | `kill_process`          | `pid`, `elevate` | `EndOutcome`                               |
+| `is_demo_mode`          |                  | `boolean`                                  |
 | `shortcut_status`       |                  | `ShortcutStatus`                           |
 | event `apps-changed`    |                  | fired on App launch and terminate          |
 | event `shortcut-failed` |                  | `ShortcutStatus`, on a failed registration |
@@ -59,6 +60,7 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 - `shortcut`: the global shortcut (default ⌥⌘K) through `tauri-plugin-global-shortcut`, registered from Rust; the UI gets no plugin permission. A press shows and focuses the window, or hides it when it is in front. A failed registration is logged, kept for `shortcut_status` and emitted as `shortcut-failed`.
 - `settings`: `settings.json` in the app config dir (`~/Library/Application Support/dev.onlyakr.reaper/`), read and written by Rust with `serde_json`: shortcut, Grace Period and Menu bar only (`set_menu_bar_only` switches the window mode at once, no restart). Bad values fall back one by one to the defaults; writes go to a temporary file, then rename. Launch at login is not stored: `tauri-plugin-autostart` with a LaunchAgent plist in `~/Library/LaunchAgents` is the truth, and the UI gets none of its permissions.
 - `elevation`: builds the osascript argv from integers only (PID, expected uid, poll count). One privileged shell re-checks the owner and command name, sends SIGTERM, re-checks, then SIGKILL after the Grace Period, and prints a marker saying which ended it (or `reaper:changed`), so each Kill shows one dialog.
+- `demo`: demo mode for screenshots, on only when Reaper is launched with `REAPER_DEMO=1` (read once at startup; no UI or setting can turn it on). The three `list_*` commands return fixed sample data, and `quit_app` and `kill_process` go through `DemoMode::end_or`, which in demo mode waits 400 ms and returns `ended` without calling AppKit, a signal or Elevation; ended rows stay out of later lists until Reaper quits.
 - `killer`: the direct Kill records the Process start time at lookup and sends SIGKILL only if it still matches, so a PID reused during the Grace Period is never hit.
 
 Protected Processes: PID 0, PID 1, Reaper's own PID, Reaper's own child Processes and the helpers macOS holds Reaper responsible for (its WebKit Processes, ADR 0004), and names `launchd`, `kernel_task`, `WindowServer`, `loginwindow`. Changing this list needs an ADR.
