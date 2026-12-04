@@ -25,11 +25,48 @@ ADR 0003 records why the window is opaque and normal by default.
 Layout top to bottom:
 
 1. **Header** (48 px): traffic lights, the tabs (icon and name: Apps, Ports, Processes), then Help (`?`) and Settings (gear) buttons.
-2. **Tab intro**: the tab's name with a count ("Apps · 8 open") and one sentence saying what the tab is for and what its main action does.
+2. **Tab intro**: the tab's name with a count ("Apps · 8 open") and one short sentence saying what the tab is for or what its main action does.
 3. **Search field** with its shortcut chip.
 4. **List**.
 5. **Action bar**, shown while rows are selected ("2 selected", Clear, the bulk action).
-6. **Status bar** (34 px): what the keyboard can do now ("↑ ↓ to move · Space to select") and key chips for the main actions and Help.
+6. **Status bar** (36 px, no rule above it): what the keyboard can do now ("↑ ↓ to move · Space to select") and key chips for the main actions and Help.
+
+## Layout and hierarchy
+
+Hierarchy comes from space and type, not from lines and boxes. Colours and text tiers stay as in Tokens.
+
+**Boxes and lines**
+
+- Separate sections with space, never with a line or a card.
+- A hairline only separates items inside one group: rows of one list, settings of one Settings section. No hairline above the first item or below the last.
+- No box inside a box. A filled or outlined box is only for the one thing that matters most on a screen: the action bar while rows are selected, an error banner, the safety promise on Welcome step 1, the "try ⌥⌘K" line on Welcome step 2. Floating surfaces (dialogs, menus, toasts, tooltips) are boxes by nature; nothing inside them is boxed again.
+- Headers and footers of dialogs, the status bar and the Welcome footer have no rule and no fill of their own.
+
+**Type scale** (Default / Large; one step of space between each level)
+
+| Level         | Token          | Size       | Weight and colour   | Where                                          |
+| ------------- | -------------- | ---------- | ------------------- | ---------------------------------------------- |
+| Welcome       | `text-welcome` | 22 / 24 px | Semibold, `fg`      | Welcome step titles                            |
+| Screen title  | `text-heading` | 18 / 20 px | Semibold, `fg`      | Tab intro, Settings, Help                      |
+| Dialog title  | `text-title`   | 16 / 18 px | Semibold, `fg`      | Confirm dialogs; also the port number in a row |
+| Section title | `text-body`    | 14 / 16 px | Semibold, `fg`      | Settings sections, Help sections               |
+| Body          | `text-body`    | 14 / 16 px | Regular or medium   | Names (`fg`, medium), sentences (`fg-muted`)   |
+| Meta          | `text-caption` | 12 / 13 px | Regular, `fg-muted` | Secondary line of a row, hints, status bar     |
+
+Section titles are sentence case, never uppercase or letter-spaced.
+
+**Spacing steps** (4 px grid)
+
+| Step  | Between                                                                                                        |
+| ----- | -------------------------------------------------------------------------------------------------------------- |
+| 4 px  | A line and its meta line: row name and secondary line, setting label and hint, tab title and sentence          |
+| 8 px  | A section title and its content; buttons in a bar; search and sort; a Welcome title and its sentence           |
+| 12 px | Padding above and below each setting, between its hairlines                                                    |
+| 16 px | Side gutter; tab intro to search; search to list; plain list items in Help and Welcome (20 px: dialog padding) |
+| 24 px | A confirm's text to its buttons                                                                                |
+| 32 px | Sections: Settings sections, Help sections, Welcome hero to the tab list to the safety promise                 |
+
+**Copy under a title**: one short sentence at most. Keep the sentences that say what a tab is for or what a risky action does; cut the rest.
 
 ## Tokens
 
@@ -39,9 +76,9 @@ Defined once as CSS variables in Tailwind v4 `@theme`, with light values under `
 | ------------------- | --------------------------------------------------- | ------------------------------------------ |
 | `--font-sans`       | `-apple-system`, SF Pro                             | All text                                   |
 | `--font-mono`       | `ui-monospace`, SF Mono                             | PIDs, ports, numbers                       |
-| text sizes          | 12 / 14 / 16 / 20 px                                | caption / body (default) / title / welcome |
+| text sizes          | 12 / 14 / 16 / 18 / 22 px                           | caption / body / title / heading / welcome |
 | `--color-bg`        | `#111113` / `#fafafa`                               | Window (opaque)                            |
-| `--color-raised`    | white 5% / black 4% over bg                         | Wells: search field, cards in Help         |
+| `--color-raised`    | white 5% / black 4% over bg                         | Wells: search field, the one emphasis box  |
 | `--color-fg`        | `#f5f5f5` / `#0f0f0f`                               | Primary text: names, titles                |
 | `--color-fg-muted`  | `#a8a8a8` / `#565656`                               | Secondary: descriptions, PIDs, metadata    |
 | `--color-fg-subtle` | `#8a8a8a` / `#6b6b6b`                               | Hints and disabled only, never a fact      |
@@ -52,7 +89,7 @@ Defined once as CSS variables in Tailwind v4 `@theme`, with light values under `
 | `--color-border`    | white 11% / black 12%                               | Hairlines, always 1 px                     |
 | `--color-ring`      | `#e5e5e5` / `#111113`                               | Keyboard focus ring, 2 px                  |
 | spacing             | 4 px grid, 16 px side gutter                        |                                            |
-| row height          | 52 px (icon 30 px)                                  | Every list                                 |
+| row height          | 56 px (icon 30 px)                                  | Every list                                 |
 | control height      | 30 px (compact 26 px inside rows)                   | Buttons, fields, tabs                      |
 | radius              | 7 px controls, 10 px cards and menus, 12 px dialogs |                                            |
 
@@ -80,7 +117,7 @@ shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, Aler
 
 ## Rows and states
 
-- **Row** (52 px): icon or monogram, name, a secondary line (status chip, then PID, port, user, CPU or memory in mono), then the actions, **always visible**: the main action as a labelled compact button (Quit, Kill, Kill as admin…) and a More button (⋯) for the rarer ones (Force Quit, Copy PID). Risky actions in More say what happens ("Closes it at once. Unsaved work is lost.").
+- **Row** (56 px): icon or monogram, name, a secondary line (status chip, then PID, port, user, CPU or memory in mono), then the actions, **always visible**: the main action as a labelled compact button (Quit, Kill, Kill as admin…) and a More button (⋯) for the rarer ones (Force Quit, Copy PID). Risky actions in More say what happens ("Closes it at once. Unsaved work is lost.").
 - **Status chips**: a word with a small dot: In front, Hidden (Apps); Yours, Needs admin password, Protected (Ports and Processes). The colour is on the dot only, never on the word.
 - **Foreign Process**: chip "Needs admin password"; the action reads "Kill as admin…".
 - **Protected Process**: dimmed, lock icon, chip "Protected", no action; its tooltip and VoiceOver label give the reason ("launchd: macOS needs it to run").
@@ -91,15 +128,15 @@ shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, Aler
 
 ## Help and first run
 
-- **Welcome** (onboarding): shown once on first launch, two steps. Step 1: what Reaper is, one card per tab with a real-life sentence, how to open Reaper (the menu bar scythe, ⌥⌘K), and the safety promise. Step 2: Launch at login, Menu bar only, and a "try ⌥⌘K" hint. Done is remembered in Settings; Help can show it again.
-- **Help** (`?` button, or `?` / ⌘/ key): a sheet with what each tab does, what Own, Foreign and Protected mean, and the full shortcut table.
+- **Welcome** (onboarding): shown once on first launch, two steps. Step 1: what Reaper is, one plain item per tab with a real-life sentence, how to open Reaper (the menu bar scythe, ⌥⌘K), and the safety promise as the one box. Step 2: Launch at login, Menu bar only, and a "try ⌥⌘K" hint. Done is remembered in Settings; Help can show it again.
+- **Help** (`?` button, or `?` / ⌘/ key): a sheet built for scanning: three short titled sections (Tabs, Status words, Keyboard) separated by space. The shortcut table is a plain two-column list of keycaps and a few words each, with no boxes.
 
 ## Accessibility
 
 - **Keyboard**: every action works without a mouse; a visible 2 px focus ring; focus order follows the layout; dialogs trap focus and return it. Rows take real focus (one row in the Tab order, `↑` `↓` move it), so VoiceOver reads each row; when a row or its button goes away, focus moves to the next row, never to nowhere.
 - **VoiceOver**: every control has an accessible name that includes its target ("Quit Discord", "Kill node, PID 4821"); lists are lists; tabs are tabs; status chips are read as text; a row reads its facts in screen order and a Protected row adds its reason as a description; outcomes are announced through one polite live region (`announce()`), toasts through Sonner's.
 - **macOS settings**: Reduce Motion turns motion off; Increase Contrast strengthens hairlines, text tiers and material edges; Reduce Transparency changes nothing because the window is already opaque.
-- **Text size**: Settings offers Default and Large (body 14 px or 16 px, every type size scales with it; rows and controls keep their size). Set as `data-text-size` on the root, which redefines the type tokens.
+- **Text size**: Settings offers Default and Large (body 14 px or 16 px, every type size scales with it; rows, controls and spacing keep their size). Every screen must fit 420 px wide at Large. Set as `data-text-size` on the root, which redefines the type tokens.
 - **Hit areas**: at least 28 × 28 px for every control, even compact ones. The root stays at 16 px, so 1 rem is 16 px and the spacing grid is exact.
 - **Never colour alone**: every status has a word or an icon.
 

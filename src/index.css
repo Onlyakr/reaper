@@ -89,8 +89,10 @@
   --text-body--line-height: 18px;
   --text-title: 16px;
   --text-title--line-height: 22px;
-  --text-welcome: 20px;
-  --text-welcome--line-height: 26px;
+  --text-heading: 18px;
+  --text-heading--line-height: 24px;
+  --text-welcome: 22px;
+  --text-welcome--line-height: 28px;
 }
 
 /* Text size Large (Settings): body 16 px, every other size up with it. Layout sizes stay put. */
@@ -101,8 +103,10 @@
   --text-body--line-height: 20px;
   --text-title: 18px;
   --text-title--line-height: 24px;
-  --text-welcome: 22px;
-  --text-welcome--line-height: 28px;
+  --text-heading: 20px;
+  --text-heading--line-height: 26px;
+  --text-welcome: 24px;
+  --text-welcome--line-height: 30px;
 }
 
 @theme inline {

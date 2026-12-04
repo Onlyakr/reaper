@@ -95,7 +95,7 @@ export function PortsTab() {
       >
         {TAB_INTRO.ports}
       </TabIntro>
-      <div className="flex shrink-0 gap-2 px-4 pb-3">
+      <div className="flex shrink-0 gap-2 px-4 pb-4">
         <SearchField
           ref={searchRef}
           value={query}
