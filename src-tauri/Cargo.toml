@@ -2,6 +2,7 @@
 name = "reaper"
 version = "0.1.0"
 description = "Quit Apps, Kill the Process behind a Listening Port, and Kill any Process"
+license = "MIT"
 edition = "2024"
 rust-version = "1.92"
 publish = false
