@@ -63,7 +63,7 @@ Own Processes end directly. Foreign Processes end after Elevation through macOS'
 
 ### Always at hand
 
-29. As a Mac user, I want Reaper in the menu bar with no Dock icon, so that it is always one click away and never in the way.
+29. As a Mac user, I want Reaper in the menu bar, and optionally with no Dock icon, so that it is always one click away and never in the way.
 30. As a Mac user, I want a global keyboard shortcut to open Reaper from any App, so that I do not need the mouse.
 31. As a Mac user, I want to use the lists and actions with the keyboard alone, so that it is as fast as a terminal.
 32. As a Mac user, I want Reaper to start at login if I choose, so that it is ready after a restart.
@@ -83,7 +83,7 @@ Own Processes end directly. Foreign Processes end after Elevation through macOS'
 - **Command interface** (UI to core): list Apps, Quit App (PID, force), list Listening Ports, list Processes, Kill (PID). Each returns data or a typed error the UI can show.
 - **Outcome shape**: every end action returns one of _ended_, _ended after SIGKILL_, _refused (reason)_, _cancelled by user_, _failed (reason)_.
 - **Bulk actions** run Targets one by one through the same path and collect outcomes.
-- **Menu bar mode** (v3) uses Tauri's tray icon with the window shown as a popover, and hides the Dock icon.
+- **Menu bar mode** (v3) uses Tauri's tray icon. By default Reaper is a normal window and the tray icon opens it; "Menu bar only" shows the window as a popover and hides the Dock icon (ADR 0003).
 
 ## Testing Decisions
 
