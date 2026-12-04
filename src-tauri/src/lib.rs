@@ -1,4 +1,5 @@
 mod apps;
+mod demo;
 pub mod elevation;
 pub mod kill_policy;
 pub mod killer;
@@ -14,16 +15,25 @@ use outcome::EndOutcome;
 use tauri::{Manager, RunEvent, WindowEvent};
 
 #[tauri::command]
-async fn list_listening_ports() -> Result<Vec<ports::ClassifiedPort>, String> {
+async fn list_listening_ports(
+    demo: tauri::State<'_, demo::DemoMode>,
+) -> Result<Vec<ports::ClassifiedPort>, String> {
+    if let Some(demo) = demo.demo() {
+        return Ok(demo.listening_ports());
+    }
     ports::list_listening_ports().map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 async fn list_processes(
     sampler: tauri::State<'_, processes::ProcessSampler>,
+    demo: tauri::State<'_, demo::DemoMode>,
     sort: processes::SortKey,
     limit: usize,
 ) -> Result<Vec<processes::ProcessInfo>, String> {
+    if let Some(demo) = demo.demo() {
+        return Ok(demo.processes(sort, limit));
+    }
     let sampler = sampler.inner().clone();
     tauri::async_runtime::spawn_blocking(move || sampler.list(sort, limit))
         .await
@@ -32,13 +42,16 @@ async fn list_processes(
 
 /// Only the PID crosses from the UI; name, owner and policy are looked up here. `elevate`
 /// allows the macOS admin dialog for a Foreign Process; it never bypasses the Kill policy.
+/// In demo mode it only pretends.
 #[tauri::command]
 async fn kill_process(app: tauri::AppHandle, pid: u32, elevate: bool) -> EndOutcome {
     tauri::async_runtime::spawn_blocking(move || {
-        let popover = app.state::<popover::Popover>();
-        let _admin_dialog = elevate.then(|| popover.hold_open());
-        let grace = app.state::<settings::SettingsStore>().get().grace_period();
-        killer::kill_process(pid, grace, elevate)
+        app.state::<demo::DemoMode>().end_or(pid, || {
+            let popover = app.state::<popover::Popover>();
+            let _admin_dialog = elevate.then(|| popover.hold_open());
+            let grace = app.state::<settings::SettingsStore>().get().grace_period();
+            killer::kill_process(pid, grace, elevate)
+        })
     })
     .await
     .unwrap_or_else(|error| EndOutcome::Failed {
@@ -46,9 +59,16 @@ async fn kill_process(app: tauri::AppHandle, pid: u32, elevate: bool) -> EndOutc
     })
 }
 
+/// Lets the UI show the Demo marker. Read-only: demo mode is set by `REAPER_DEMO` at launch.
+#[tauri::command]
+fn is_demo_mode(demo: tauri::State<'_, demo::DemoMode>) -> bool {
+    demo.demo().is_some()
+}
+
 pub fn run() {
     // Startup: without a window context the app cannot run, so panicking here is the only option.
     tauri::Builder::default()
+        .manage(demo::DemoMode::from_env())
         .manage(apps::IconCache::default())
         .manage(processes::ProcessSampler::default())
         .manage(popover::Popover::default())
@@ -98,6 +118,7 @@ pub fn run() {
             list_listening_ports,
             list_processes,
             kill_process,
+            is_demo_mode,
             shortcut::shortcut_status,
             shortcut::set_shortcut_recording,
             settings::get_settings,

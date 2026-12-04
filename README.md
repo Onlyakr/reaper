@@ -40,6 +40,18 @@ vp install        # dependencies and the pre-commit hook
 
 See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before opening a pull request.
 
+## Screenshots
+
+Take screenshots in demo mode, so no real Apps, Ports or Processes from your Mac are published:
+
+```sh
+REAPER_DEMO=1 vp exec tauri dev
+```
+
+Every list shows the same sample data, and a **Demo** chip sits in the status bar. Quit, Force Quit and Kill only pretend: after a short pause the row goes away, but nothing on the Mac is ended and no admin dialog opens. Ended rows come back the next time Reaper starts. Apps show their real icon when that App is installed, otherwise a letter.
+
+Demo mode is read only from the environment at launch; no setting turns it on.
+
 ## License
 
 [MIT](LICENSE). Some UI components come from [React Bits](https://reactbits.dev) (MIT with the Commons Clause: they may not be sold on their own). Security reports: see [SECURITY.md](SECURITY.md).

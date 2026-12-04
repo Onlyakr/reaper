@@ -15,10 +15,11 @@ use objc2_app_kit::{
     NSWorkspaceDidLaunchApplicationNotification, NSWorkspaceDidTerminateApplicationNotification,
     NSWorkspaceDidUnhideApplicationNotification,
 };
-use objc2_foundation::{NSDictionary, NSNotification, NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSDictionary, NSNotification, NSPoint, NSRect, NSSize, NSString};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::demo::{Demo, DemoMode};
 use crate::outcome::EndOutcome;
 
 pub const APPS_CHANGED: &str = "apps-changed";
@@ -68,8 +69,14 @@ fn sort_by_name(apps: &mut [RunningApp]) {
 
 // Sync Tauri commands run on the main thread, which AppKit drawing needs.
 #[tauri::command]
-pub fn list_apps(cache: State<'_, IconCache>) -> Result<Vec<RunningApp>, AppsError> {
+pub fn list_apps(
+    cache: State<'_, IconCache>,
+    demo: State<'_, DemoMode>,
+) -> Result<Vec<RunningApp>, AppsError> {
     MainThreadMarker::new().ok_or(AppsError::NotMainThread)?;
+    if let Some(demo) = demo.demo() {
+        return Ok(demo_apps(&cache, demo));
+    }
     let own_pid = std::process::id() as i32;
     let running = NSWorkspace::sharedWorkspace().runningApplications();
 
@@ -100,6 +107,35 @@ pub fn list_apps(cache: State<'_, IconCache>) -> Result<Vec<RunningApp>, AppsErr
 
     sort_by_name(&mut apps);
     Ok(apps)
+}
+
+/// Sample Apps get the real icon when this Mac has that App, otherwise a monogram in the UI.
+fn demo_apps(cache: &IconCache, demo: &Demo) -> Vec<RunningApp> {
+    demo.apps()
+        .into_iter()
+        .map(|sample| {
+            let mut app = sample.app;
+            let key = app.bundle_id.clone().unwrap_or_else(|| app.name.clone());
+            let mut icons = cache
+                .0
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            app.icon = icons
+                .entry(key)
+                .or_insert_with(|| file_icon(sample.path))
+                .clone();
+            app
+        })
+        .collect()
+}
+
+fn file_icon(path: &str) -> Option<String> {
+    // iconForFile gives a generic icon for a missing path, so only real bundles are drawn.
+    if !std::path::Path::new(path).exists() {
+        return None;
+    }
+    let icon = NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(path));
+    icon_data_url(&icon)
 }
 
 fn cached_icon(
@@ -179,9 +215,24 @@ enum QuitRequest {
 }
 
 /// Quits (or with `force`, Force Quits) the App with this PID, then waits up to the Grace Period
-/// for it to end.
+/// for it to end. In demo mode it only pretends.
 #[tauri::command]
 pub async fn quit_app(app: AppHandle, pid: i32, force: bool) -> EndOutcome {
+    // The wait sleeps, so it runs on a blocking thread, never on the main thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<DemoMode>()
+            .end_or(u32::try_from(pid).unwrap_or(u32::MAX), || {
+                quit_and_wait(&app, pid, force)
+            })
+    })
+    .await
+    .unwrap_or_else(|error| EndOutcome::Failed {
+        reason: error.to_string(),
+    })
+}
+
+/// Blocks on the main thread's answer and the Grace Period, so call it off the main thread.
+fn quit_and_wait(app: &AppHandle, pid: i32, force: bool) -> EndOutcome {
     let (sender, receiver) = mpsc::channel();
     let sent = app.run_on_main_thread(move || {
         let _ = sender.send(request_quit(pid, force, std::process::id() as i32));
@@ -191,25 +242,16 @@ pub async fn quit_app(app: AppHandle, pid: i32, force: bool) -> EndOutcome {
             reason: error.to_string(),
         };
     }
-    // The wait sleeps, so it runs on a blocking thread, never on the main thread.
-    let waited = tauri::async_runtime::spawn_blocking(move || {
-        let request = receiver.recv().ok()?;
-        let ended = match &request {
-            QuitRequest::Sent { .. } => wait_for_end(|| pid_running(pid), GRACE_PERIOD),
-            _ => false,
-        };
-        Some((request, ended))
-    })
-    .await;
-    match waited {
-        Ok(Some((request, ended))) => quit_outcome(&request, force, ended),
-        Ok(None) => EndOutcome::Failed {
+    let Ok(request) = receiver.recv() else {
+        return EndOutcome::Failed {
             reason: "the quit request was dropped".into(),
-        },
-        Err(error) => EndOutcome::Failed {
-            reason: error.to_string(),
-        },
-    }
+        };
+    };
+    let ended = match &request {
+        QuitRequest::Sent { .. } => wait_for_end(|| pid_running(pid), GRACE_PERIOD),
+        _ => false,
+    };
+    quit_outcome(&request, force, ended)
 }
 
 // AppKit documents NSRunningApplication as thread safe; the command still calls this on the main
