@@ -16,6 +16,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
   getSettings,
+  setCheckForUpdates,
   setGracePeriod,
   setLaunchAtLogin,
   setMenuBarOnly,
@@ -26,6 +27,7 @@ import {
   type Settings,
   type TextSize,
 } from "@/lib/commands";
+import { UPDATE_PRIVACY } from "@/features/updates/update-copy";
 import { syncSoundEffects } from "@/lib/sound";
 
 import { captureShortcut } from "./shortcut-keys";
@@ -338,6 +340,19 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 {graceSecs} s
               </span>
             </div>
+          </SettingRow>
+        </SettingGroup>
+        <SettingGroup title="Updates">
+          <SettingRow
+            label="Check for updates automatically"
+            hint={<p className="text-caption text-fg-muted">Once a day. {UPDATE_PRIVACY}</p>}
+          >
+            <Switch
+              aria-label="Check for updates automatically"
+              checked={settings?.checkForUpdates ?? true}
+              disabled={settings === null}
+              onCheckedChange={(checked) => void apply(setCheckForUpdates(checked))}
+            />
           </SettingRow>
         </SettingGroup>
       </div>

@@ -15,6 +15,7 @@ import {
 import { StatusChip } from "@/features/list/status-chip";
 import { STATUS_WORDS, type StatusWord } from "@/features/list/status-words";
 import { TAB_INTRO } from "@/features/list/tab-copy";
+import { UPDATE_PRIVACY } from "@/features/updates/update-copy";
 
 import { TAB_GUIDE } from "./tabs";
 
@@ -146,6 +147,13 @@ export function HelpSheet({
                 ))}
               </tbody>
             </table>
+          </Section>
+          <Section title="Updates and privacy">
+            <p className="text-fg-muted">
+              {UPDATE_PRIVACY} Turn off "Check for updates automatically" in Settings. Check for
+              Updates… is in Commands (<ShortcutKeys keys="mod+k" inline />) and the menu bar menu.
+              Updates are signed, and Reaper checks the signature before it installs one.
+            </p>
           </Section>
         </DialogBody>
         <DialogFooter className="pt-4">
