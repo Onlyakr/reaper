@@ -24,6 +24,8 @@ pub struct Settings {
     pub grace_period_secs: u8,
     /// No Dock icon; the window opens as a popover under the tray icon (ADR 0003).
     pub menu_bar_only: bool,
+    /// The first-run Welcome was finished, so it does not show again on launch.
+    pub welcome_done: bool,
 }
 
 impl Default for Settings {
@@ -32,6 +34,7 @@ impl Default for Settings {
             shortcut: shortcut::DEFAULT_SHORTCUT.to_owned(),
             grace_period_secs: DEFAULT_GRACE_PERIOD_SECS,
             menu_bar_only: false,
+            welcome_done: false,
         }
     }
 }
@@ -136,6 +139,7 @@ pub struct SettingsView {
     pub shortcut: ShortcutStatus,
     pub grace_period_secs: u8,
     pub menu_bar_only: bool,
+    pub welcome_done: bool,
 }
 
 fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
@@ -143,11 +147,13 @@ fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
         eprintln!("reaper: could not read launch at login: {error}");
         false
     });
+    let saved = store.get();
     SettingsView {
         launch_at_login,
         shortcut: shortcut::shortcut_status(app.state()),
-        grace_period_secs: store.get().grace_period_secs,
-        menu_bar_only: store.get().menu_bar_only,
+        grace_period_secs: saved.grace_period_secs,
+        menu_bar_only: saved.menu_bar_only,
+        welcome_done: saved.welcome_done,
     }
 }
 
@@ -210,6 +216,16 @@ pub fn set_menu_bar_only(
     Ok(view(&app, &store))
 }
 
+#[tauri::command]
+pub fn set_welcome_done(
+    app: AppHandle,
+    store: State<'_, SettingsStore>,
+    done: bool,
+) -> Result<SettingsView, SettingsError> {
+    store.update(|settings| settings.welcome_done = done)?;
+    Ok(view(&app, &store))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,6 +243,13 @@ mod tests {
         assert_eq!(settings.shortcut, "alt+super+KeyK");
         assert_eq!(settings.grace_period(), Duration::from_secs(3));
         assert!(!settings.menu_bar_only);
+        assert!(!settings.welcome_done);
+    }
+
+    #[test]
+    fn shows_the_welcome_until_it_is_done() {
+        assert!(Settings::from_json(r#"{"welcomeDone":true}"#).welcome_done);
+        assert!(!Settings::from_json(r#"{"gracePeriodSecs":7}"#).welcome_done);
     }
 
     #[test]
@@ -275,12 +298,14 @@ mod tests {
             .update(|settings| {
                 settings.grace_period_secs = 9;
                 settings.menu_bar_only = true;
+                settings.welcome_done = true;
             })
             .unwrap();
 
         let reloaded = SettingsStore::load(path.clone());
         assert_eq!(reloaded.get().grace_period_secs, 9);
         assert!(reloaded.get().menu_bar_only);
+        assert!(reloaded.get().welcome_done);
         assert!(!path.with_extension("json.partial").exists());
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }

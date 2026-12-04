@@ -7,7 +7,8 @@ export type KeyCommand =
   | { kind: "end" }
   | { kind: "forceEnd" }
   | { kind: "refresh" }
-  | { kind: "escape" };
+  | { kind: "escape" }
+  | { kind: "help" };
 
 /** Where focus is: a dialog handles its own keys, a text field keeps typing keys. */
 export type FocusKind = "dialog" | "text" | "control" | "other";
@@ -25,7 +26,11 @@ const TAB_KEYS: Record<string, 0 | 1 | 2> = { "1": 0, "2": 1, "3": 2 };
 
 export function commandFor(press: KeyPress): KeyCommand | null {
   const { key, metaKey, altKey, ctrlKey, shiftKey, focus } = press;
-  if (focus === "dialog" || ctrlKey || shiftKey) return null;
+  if (focus === "dialog" || ctrlKey) return null;
+  // `?` is Shift-/ on every layout, so it is matched before Shift chords are dropped.
+  if (key === "?" && !metaKey && !altKey) return focus === "text" ? null : { kind: "help" };
+  if (shiftKey) return null;
+  if (metaKey && !altKey && key === "/") return { kind: "help" };
 
   if (metaKey) {
     if (key === "Backspace") {

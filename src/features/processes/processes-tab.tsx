@@ -14,6 +14,7 @@ import { SearchField } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { TabIntro } from "@/features/list/tab-intro";
 import type { ExitPhase } from "@/features/list/row-progress";
+import { TAB_INTRO } from "@/features/list/tab-copy";
 import { useRowExit } from "@/features/list/use-row-exit";
 import type { ProcessInfo, ProcessSort } from "@/lib/commands";
 import { memoryParts } from "./format";
@@ -86,8 +87,7 @@ export function ProcessesTab() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TabIntro title="Processes" count={count}>
-        Everything running on your Mac, sorted by what uses the most. Kill ends a Process; Reaper
-        asks before anything risky.
+        {TAB_INTRO.processes}
       </TabIntro>
       <div className="flex shrink-0 gap-2 px-4 pb-2">
         <SearchField

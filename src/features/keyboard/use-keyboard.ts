@@ -46,7 +46,7 @@ export function useTabKeys(keys: TabKeys) {
 }
 
 /**
- * The one window key listener. App-level keys (tabs, Esc closing the popover) go to the
+ * The one window key listener. App-level keys (tabs, Help, Esc closing the popover) go to the
  * callbacks here, the rest to the active tab's `TabKeys`.
  */
 export function useKeyboard({
@@ -54,15 +54,17 @@ export function useKeyboard({
   enabled,
   onTab,
   onEscapeIdle,
+  onHelp,
 }: {
   slot: TabKeysSlot;
   enabled: boolean;
   onTab: (index: 0 | 1 | 2) => void;
   onEscapeIdle: () => void;
+  onHelp: () => void;
 }) {
-  const latest = useRef({ enabled, onTab, onEscapeIdle });
+  const latest = useRef({ enabled, onTab, onEscapeIdle, onHelp });
   useEffect(() => {
-    latest.current = { enabled, onTab, onEscapeIdle };
+    latest.current = { enabled, onTab, onEscapeIdle, onHelp };
   });
 
   useEffect(() => {
@@ -79,13 +81,15 @@ export function useKeyboard({
       if (command === null) return;
       // ⌘R and ⌘F belong to Reaper: never let the webview reload or open its own find.
       if (command.kind === "refresh" || command.kind === "focusSearch") event.preventDefault();
-      const { enabled, onTab, onEscapeIdle } = latest.current;
+      const { enabled, onTab, onEscapeIdle, onHelp } = latest.current;
       const tab = slot.get();
       if (!enabled) return;
       event.preventDefault();
       switch (command.kind) {
         case "tab":
           return onTab(command.index);
+        case "help":
+          return onHelp();
         case "escape":
           if (!tab?.escape()) onEscapeIdle();
           return;

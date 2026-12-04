@@ -16,6 +16,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { AppsTab } from "@/features/apps/apps-tab";
 import { PortsTab } from "@/features/ports/ports-tab";
 import { ProcessesTab } from "@/features/processes/processes-tab";
+import { HelpSheet } from "@/features/help/help-sheet";
+import { useHelp } from "@/features/help/use-help";
+import { Welcome } from "@/features/help/welcome";
 import { SettingsView } from "@/features/settings/settings-view";
 import { useSettingsOpen } from "@/features/settings/use-settings-open";
 import { useShortcutFailure } from "@/features/settings/use-shortcut-failure";
@@ -38,27 +41,36 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useSettingsOpen();
   const [tab, setTab] = useState<TabValue>("apps");
   const [tabKeys] = useState(createTabKeysSlot);
+  const help = useHelp();
+  const covered = settingsOpen || help.welcomeOpen;
   useKeyboard({
     slot: tabKeys,
-    enabled: !settingsOpen,
+    enabled: !covered,
     onTab: (index) => setTab(TABS[index].value),
     onEscapeIdle: () => void hideWindow(),
+    onHelp: help.openHelp,
   });
-  // Help arrives with #37, which opens its sheet from here.
-  const openHelp = () => undefined;
 
   return (
     <TabKeysContext value={tabKeys}>
       <TooltipProvider delay={TOOLTIP_DELAY_MS}>
-        {settingsOpen && <SettingsView onClose={() => setSettingsOpen(false)} />}
+        {help.welcomeOpen && help.settings !== null ? (
+          <Welcome
+            settings={help.settings}
+            onSettingsChange={help.setSettings}
+            onDone={help.finishWelcome}
+          />
+        ) : (
+          settingsOpen && <SettingsView onClose={() => setSettingsOpen(false)} />
+        )}
         {/* Hidden, not unmounted, so each tab keeps its search and scroll while Settings is open. */}
         <Tabs
           value={tab}
           onValueChange={(value: TabValue) => setTab(value)}
           className="h-full gap-0"
-          hidden={settingsOpen}
+          hidden={covered}
         >
-          <AppHeader onOpenHelp={openHelp} onOpenSettings={() => setSettingsOpen(true)} />
+          <AppHeader onOpenHelp={help.openHelp} onOpenSettings={() => setSettingsOpen(true)} />
           <TabsContent value="apps" className="min-h-0">
             <AppsTab />
           </TabsContent>
@@ -69,6 +81,12 @@ export function App() {
             <ProcessesTab />
           </TabsContent>
         </Tabs>
+        <HelpSheet
+          open={help.helpOpen}
+          onOpenChange={help.setHelpOpen}
+          openReaperShortcut={help.settings?.shortcut.shortcut ?? "alt+super+KeyK"}
+          onShowWelcome={help.showWelcome}
+        />
       </TooltipProvider>
       <Toaster />
     </TabKeysContext>
