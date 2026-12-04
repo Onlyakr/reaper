@@ -14,8 +14,8 @@ export function shouldFadeTab(msSinceLastSwitch: number): boolean {
 }
 
 /**
- * DESIGN.md Components: the first tooltip opens after 350 ms with a 120 ms fade and scale; for
+ * DESIGN.md Components: the first tooltip opens after 200 ms with a 120 ms fade and scale; for
  * 500 ms after one was shown, the next one opens at once with no motion.
  */
-export const TOOLTIP_DELAY_MS = 350;
+export const TOOLTIP_DELAY_MS = 200;
 export const TOOLTIP_GROUP_MS = 500;
