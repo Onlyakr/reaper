@@ -139,6 +139,8 @@ export interface Settings {
   /** Short UI sounds, off by default. */
   soundEffects: boolean;
   textSize: TextSize;
+  /** Check GitHub for an Update once a day; on by default. */
+  checkForUpdates: boolean;
 }
 
 /** Body text 14 px (default) or 16 px (large). */
@@ -179,9 +181,42 @@ export function setTextSize(size: TextSize): Promise<Settings> {
   return invoke<Settings>("set_text_size", { size });
 }
 
+export function setCheckForUpdates(enabled: boolean): Promise<Settings> {
+  return invoke<Settings>("set_check_for_updates", { enabled });
+}
+
 /** Fired when the tray menu's "Settings…" is chosen. */
 export function onOpenSettings(handler: () => void): Promise<UnlistenFn> {
   return listen("open-settings", handler);
+}
+
+// Updates
+
+/** Mirrors `UpdateCheck` in src-tauri/src/updates.rs. */
+export type UpdateCheck =
+  | { kind: "upToDate" }
+  | { kind: "available"; version: string; currentVersion: string };
+
+export type AvailableUpdate = Extract<UpdateCheck, { kind: "available" }>;
+
+/** Asks GitHub for the update feed (in Rust); rejects with the reason when it cannot. */
+export function checkForUpdate(): Promise<UpdateCheck> {
+  return invoke<UpdateCheck>("check_for_update");
+}
+
+/** Downloads, verifies and installs the Update last offered, then restarts Reaper. */
+export function installUpdate(version: string): Promise<void> {
+  return invoke<void>("install_update", { version });
+}
+
+/** Fired when the once-a-day automatic check finds an Update. */
+export function onUpdateAvailable(handler: (update: AvailableUpdate) => void): Promise<UnlistenFn> {
+  return listen<AvailableUpdate>("update-available", (event) => handler(event.payload));
+}
+
+/** Fired when "Check for Updates…" is chosen in the tray or app menu. */
+export function onCheckForUpdates(handler: () => void): Promise<UnlistenFn> {
+  return listen("check-for-updates", handler);
 }
 
 // Window

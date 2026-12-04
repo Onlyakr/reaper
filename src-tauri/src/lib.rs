@@ -10,6 +10,7 @@ mod processes;
 mod settings;
 mod shortcut;
 mod tray;
+mod updates;
 
 use outcome::EndOutcome;
 use tauri::{Manager, RunEvent, WindowEvent};
@@ -73,7 +74,9 @@ pub fn run() {
         .manage(processes::ProcessSampler::default())
         .manage(popover::Popover::default())
         .manage(shortcut::ShortcutRegistry::default())
+        .manage(updates::PendingUpdate::default())
         .plugin(shortcut::plugin())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .macos_launcher(tauri_plugin_autostart::MacosLauncher::LaunchAgent)
@@ -84,6 +87,7 @@ pub fn run() {
             let saved = store.get();
             app.manage(store);
             tray::install(app.handle())?;
+            tray::install_app_menu(app.handle())?;
             if let Some(window) = app.get_webview_window(popover::MAIN_WINDOW) {
                 popover::paint_background(&window);
             }
@@ -95,6 +99,11 @@ pub fn run() {
             // A conflict is reported to the UI and the log; Reaper still runs from the tray.
             let _ = shortcut::register(app.handle(), &saved.shortcut);
             apps::observe_workspace(app.handle().clone());
+            // Dev builds and demo mode (screenshots) never check on their own.
+            let demo = app.state::<demo::DemoMode>().demo().is_some();
+            if !cfg!(debug_assertions) && !demo {
+                updates::start_automatic_checks(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -129,6 +138,9 @@ pub fn run() {
             settings::set_welcome_done,
             settings::set_sound_effects,
             settings::set_text_size,
+            settings::set_check_for_updates,
+            updates::check_for_update,
+            updates::install_update,
             popover::hide_window
         ])
         .build(tauri::generate_context!())

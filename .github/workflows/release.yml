@@ -1,0 +1,112 @@
+name: Release
+
+# A `v*` tag builds a signed Release as a draft pre-release. Publishing that draft (by hand,
+# after a look) promotes its latest.json to the update feed, so a draft never reaches users.
+# docs/adr/0005-update-feed.md
+on:
+  push:
+    tags: ["v*"]
+  release:
+    types: [published]
+
+# The only workflow that may write: it creates Releases and uploads their assets.
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# Actions are pinned by full commit SHA, as in ci.yml. No build cache: a Release builds from scratch.
+jobs:
+  build:
+    if: github.event_name == 'push'
+    runs-on: macos-15
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the signing key, public key and version
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
+            echo "::error::The updater signing key is not set up. Run 'vp exec tauri signer generate -w ~/.tauri/reaper-updater.key', back up the key file and password, then 'gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/reaper-updater.key' and 'gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD'. See docs/adr/0005-update-feed.md."
+            exit 1
+          fi
+          if grep -q REAPER_UPDATER_PUBKEY_PLACEHOLDER src-tauri/tauri.conf.json; then
+            echo "::error::src-tauri/tauri.conf.json still has the placeholder updater public key. Paste the contents of ~/.tauri/reaper-updater.key.pub into plugins.updater.pubkey."
+            exit 1
+          fi
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match version $version in src-tauri/tauri.conf.json."
+            exit 1
+          fi
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: .node-version
+          cache: false
+
+      # rust-toolchain has no release tags; pin the master branch and name the toolchain.
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - run: vp run ready
+
+      # Only this build signs the update bundle; local and CI builds leave createUpdaterArtifacts off.
+      - name: Build and sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: vp exec tauri build --bundles app --config '{"bundle":{"createUpdaterArtifacts":true}}'
+
+      - name: Package the DMG, zip and checksums
+        run: sh scripts/package-release.sh
+
+      - name: Add the update bundle and latest.json
+        run: sh scripts/update-feed.sh "${TAG#v}" "https://github.com/$GH_REPO/releases/download/$TAG"
+
+      - name: Upload to a draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-release/* --clobber
+          else
+            gh release create "$TAG" dist-release/* --draft --prerelease --verify-tag \
+              --title "Reaper ${TAG#v}" --generate-notes
+          fi
+
+  # Points the fixed feed URL at the Release just published. The feed lives on a rolling
+  # pre-release tagged `updater`, never marked latest, so the Releases page is unchanged.
+  promote:
+    if: github.event_name == 'release' && github.event.release.tag_name != 'updater'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Copy latest.json to the update feed
+        run: |
+          mkdir feed
+          if ! gh release download "$TAG" --pattern latest.json --dir feed; then
+            echo "::notice::$TAG has no latest.json, so the update feed is unchanged."
+            exit 0
+          fi
+          if ! gh release view updater >/dev/null 2>&1; then
+            gh release create updater --prerelease --latest=false \
+              --target "$DEFAULT_BRANCH" --title "Update feed" \
+              --notes "Reaper reads latest.json here to find updates. Do not delete it. See docs/adr/0005-update-feed.md."
+          fi
+          gh release upload updater feed/latest.json --clobber

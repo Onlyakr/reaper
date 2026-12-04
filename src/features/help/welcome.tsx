@@ -8,7 +8,14 @@ import { Switch } from "@/components/ui/switch";
 import { TAB_STORY } from "@/features/list/tab-copy";
 import { SettingGroup, SettingRow } from "@/features/settings/settings-view";
 import { markWindowMode } from "@/features/settings/window-mode";
-import { setLaunchAtLogin, setMenuBarOnly, setSoundEffects, type Settings } from "@/lib/commands";
+import { UPDATE_PRIVACY } from "@/features/updates/update-copy";
+import {
+  setCheckForUpdates,
+  setLaunchAtLogin,
+  setMenuBarOnly,
+  setSoundEffects,
+  type Settings,
+} from "@/lib/commands";
 
 import { TAB_GUIDE } from "./tabs";
 
@@ -143,6 +150,16 @@ export function Welcome({
                   aria-label="Sound effects"
                   checked={settings.soundEffects}
                   onCheckedChange={(checked) => apply(setSoundEffects(checked))}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Check for updates automatically"
+                hint={<p className="text-caption text-fg-muted">{UPDATE_PRIVACY}</p>}
+              >
+                <Switch
+                  aria-label="Check for updates automatically"
+                  checked={settings.checkForUpdates}
+                  onCheckedChange={(checked) => apply(setCheckForUpdates(checked))}
                 />
               </SettingRow>
             </SettingGroup>

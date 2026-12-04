@@ -24,6 +24,7 @@ import { Welcome } from "@/features/help/welcome";
 import { SettingsView } from "@/features/settings/settings-view";
 import { useSettingsOpen } from "@/features/settings/use-settings-open";
 import { useShortcutFailure } from "@/features/settings/use-shortcut-failure";
+import { useUpdates } from "@/features/updates/use-updates";
 import { TabKeysContext, createTabKeysSlot, useKeyboard } from "@/features/keyboard/use-keyboard";
 import { focusListWhenReady } from "@/features/keyboard/use-row-cursor";
 import { hideWindow } from "@/lib/commands";
@@ -49,6 +50,7 @@ const FIRST_VIEW: TabView = { tab: "apps", fade: false, at: Number.NEGATIVE_INFI
 
 export function App() {
   useShortcutFailure();
+  const checkForUpdates = useUpdates();
   const [settingsOpen, setSettingsOpen] = useSettingsOpen();
   const [view, setView] = useState<TabView>(FIRST_VIEW);
   const tab = view.tab;
@@ -148,6 +150,7 @@ export function App() {
           onOpenHelp={help.openHelp}
           onRefresh={() => tabKeys.get()?.refresh()}
           onShowWelcome={help.showWelcome}
+          onCheckForUpdates={checkForUpdates}
         />
       </TooltipProvider>
       <Toaster />

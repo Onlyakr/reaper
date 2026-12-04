@@ -9,6 +9,7 @@ import {
   ProcessesIcon,
   RefreshIcon,
   SettingsIcon,
+  UpdateIcon,
 } from "@/components/icons";
 import { ShortcutKeys } from "@/components/shortcut-keys";
 import {
@@ -73,6 +74,7 @@ export interface CommandPaletteProps {
   /** Refreshes the active tab, so a Target ended from here leaves its list. */
   onRefresh: () => void;
   onShowWelcome: () => void;
+  onCheckForUpdates: () => void;
 }
 
 /**
@@ -90,6 +92,7 @@ export function CommandPalette({
   onOpenHelp,
   onRefresh,
   onShowWelcome,
+  onCheckForUpdates,
 }: CommandPaletteProps) {
   const pending = useRef<(() => void) | null>(null);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
@@ -143,8 +146,17 @@ export function CommandPalette({
         onOpenHelp,
         onRefresh,
         onShowWelcome,
+        onCheckForUpdates,
       }),
-    [settings, onSettingsChange, onOpenSettings, onOpenHelp, onRefresh, onShowWelcome],
+    [
+      settings,
+      onSettingsChange,
+      onOpenSettings,
+      onOpenHelp,
+      onRefresh,
+      onShowWelcome,
+      onCheckForUpdates,
+    ],
   );
 
   const runAfterClose = (run: () => void) => {
@@ -470,6 +482,7 @@ const COMMAND_ICON: Record<string, typeof SettingsIcon> = {
   settings: SettingsIcon,
   help: HelpIcon,
   refresh: RefreshIcon,
+  "check-for-updates": UpdateIcon,
 };
 
 /** Commands that are not about a Target. Settings flip at once and say so. */
@@ -480,6 +493,7 @@ function paletteCommands({
   onOpenHelp,
   onRefresh,
   onShowWelcome,
+  onCheckForUpdates,
 }: Omit<CommandPaletteProps, "open" | "onOpenChange">): PaletteCommand[] {
   const save = (change: Promise<Settings>, done: (next: Settings) => string) =>
     void change.then(
@@ -529,7 +543,10 @@ function paletteCommands({
       },
     );
   }
-  list.push({ id: "welcome", name: "Show welcome", run: onShowWelcome });
+  list.push(
+    { id: "check-for-updates", name: "Check for Updates…", run: onCheckForUpdates },
+    { id: "welcome", name: "Show welcome", run: onShowWelcome },
+  );
   return list;
 }
 

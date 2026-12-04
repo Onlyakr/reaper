@@ -9,6 +9,7 @@ export {
   Cancel01Icon as ClearIcon,
   Copy01Icon as CopyIcon,
   DashboardSquare01Icon as AppsIcon,
+  Download04Icon as UpdateIcon,
   HelpCircleIcon as HelpIcon,
   LockIcon,
   MoreHorizontalIcon as MoreIcon,
