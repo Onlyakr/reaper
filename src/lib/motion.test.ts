@@ -22,8 +22,8 @@ describe("shouldFadeTab", () => {
 });
 
 describe("tooltips (DESIGN.md Components)", () => {
-  test("the first opens after 350 ms; a shown one keeps the group open for 500 ms", () => {
-    expect(TOOLTIP_DELAY_MS).toBe(350);
+  test("the first opens after 200 ms; a shown one keeps the group open for 500 ms", () => {
+    expect(TOOLTIP_DELAY_MS).toBe(200);
     expect(TOOLTIP_GROUP_MS).toBe(500);
   });
 
