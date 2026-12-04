@@ -18,6 +18,7 @@ import { AppsTab } from "@/features/apps/apps-tab";
 import { PortsTab } from "@/features/ports/ports-tab";
 import { ProcessesTab } from "@/features/processes/processes-tab";
 import { HelpSheet } from "@/features/help/help-sheet";
+import { CommandPalette } from "@/features/palette/command-palette";
 import { useHelp } from "@/features/help/use-help";
 import { Welcome } from "@/features/help/welcome";
 import { SettingsView } from "@/features/settings/settings-view";
@@ -43,6 +44,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useSettingsOpen();
   const [tab, setTab] = useState<TabValue>("apps");
   const [tabKeys] = useState(createTabKeysSlot);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const help = useHelp();
   const covered = settingsOpen || help.welcomeOpen;
   const soundEffects = help.settings?.soundEffects ?? false;
@@ -64,6 +66,8 @@ export function App() {
     onTab: (index) => setTab(TABS[index].value),
     onEscapeIdle: () => void hideWindow(),
     onHelp: help.openHelp,
+    onSettings: () => setSettingsOpen(true),
+    onPalette: () => setPaletteOpen(true),
   });
 
   return (
@@ -106,6 +110,16 @@ export function App() {
           open={help.helpOpen}
           onOpenChange={help.setHelpOpen}
           openReaperShortcut={help.settings?.shortcut.shortcut ?? "alt+super+KeyK"}
+          onShowWelcome={help.showWelcome}
+        />
+        <CommandPalette
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          settings={help.settings}
+          onSettingsChange={help.setSettings}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenHelp={help.openHelp}
+          onRefresh={() => tabKeys.get()?.refresh()}
           onShowWelcome={help.showWelcome}
         />
       </TooltipProvider>

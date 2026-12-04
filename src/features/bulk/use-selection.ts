@@ -26,5 +26,12 @@ export function useSelection(selectable: readonly number[]) {
 
   const clear = useCallback(() => setPicked(new Set()), []);
 
-  return { selected, toggle, clear };
+  /** Adds every PID in `pids` (the rows the list shows) to the selection. */
+  const selectAll = useCallback((pids: readonly number[]) => {
+    if (pids.length === 0) return;
+    playSound("check");
+    setPicked((current) => new Set([...current, ...pids]));
+  }, []);
+
+  return { selected, toggle, clear, selectAll };
 }

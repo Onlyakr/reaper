@@ -10,6 +10,7 @@ import {
 import { BackIcon, Icon } from "@/components/icons";
 import { ShortcutKeys } from "@/components/shortcut-keys";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
@@ -166,9 +167,14 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
         data-tauri-drag-region
         className="flex h-12 shrink-0 items-center gap-2 px-3 in-data-[window=normal]:pl-20"
       >
-        <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={onClose}>
-          <Icon icon={BackIcon} aria-hidden />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={<Button variant="ghost" size="icon-sm" aria-label="Back" onClick={onClose} />}
+          >
+            <Icon icon={BackIcon} aria-hidden />
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Back to the list</TooltipContent>
+        </Tooltip>
         <h1 id="settings-title" className="text-heading font-semibold text-fg">
           Settings
         </h1>

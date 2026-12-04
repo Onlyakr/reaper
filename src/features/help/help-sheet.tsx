@@ -12,7 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AccessChip } from "@/features/kill/kill-row-action";
+import { StatusChip } from "@/features/list/status-chip";
+import { STATUS_WORDS, type StatusWord } from "@/features/list/status-words";
 import { TAB_INTRO } from "@/features/list/tab-copy";
 
 import { TAB_GUIDE } from "./tabs";
@@ -25,18 +26,26 @@ function shortcuts(
 ): readonly { keys: readonly Keys[]; join?: "to" | "or"; does: string }[] {
   return [
     { keys: [openReaper], does: "Open or hide Reaper, from any App" },
+    { keys: ["mod+k"], does: "Commands: find any App, Port or Process and act on it" },
+    { keys: [["/"], "mod+f"], join: "or", does: "Search" },
     { keys: ["mod+1", "mod+3"], join: "to", does: "Switch tab" },
-    { keys: ["mod+f"], does: "Search" },
     { keys: [["↑", "↓"]], does: "Move between rows" },
-    { keys: ["space"], does: "Select a row" },
-    { keys: ["mod+backspace"], does: "Quit or Kill" },
+    {
+      keys: ["enter", "mod+backspace"],
+      join: "or",
+      does: "Quit or Kill the row (Kill asks first)",
+    },
     { keys: ["alt+mod+backspace"], does: "Force Quit" },
+    { keys: ["mod+period", "right"], join: "or", does: "Open the row's More menu" },
+    { keys: ["space"], does: "Select a row" },
+    { keys: ["mod+a"], does: "Select every row" },
+    { keys: ["mod+c"], does: "Copy the row's PID" },
     { keys: ["mod+r"], does: "Refresh" },
     { keys: ["mod+comma"], does: "Settings" },
     { keys: [["?"], "mod+slash"], join: "or", does: "Help" },
     {
       keys: ["escape"],
-      does: "Clear the search, then the selection; in menu bar only mode, hide Reaper",
+      does: "Close Commands, then clear the search, then the selection; in menu bar only mode, hide Reaper",
     },
   ];
 }
@@ -51,14 +60,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const ACCESS_HELP = [
-  { access: "own", text: "You started it. Kill ends it right away." },
-  {
-    access: "foreign",
-    text: "Run by another user. macOS asks for your password; Reaper never sees it.",
-  },
-  { access: "protected", text: "macOS needs it, so Reaper never ends it." },
-] as const;
+const STATUS_HELP: readonly StatusWord[] = [
+  "In front",
+  "Hidden",
+  "Yours",
+  "Needs admin password",
+  "Protected",
+];
 
 /** What each tab does, what the status words mean, and every shortcut. Built for scanning. */
 export function HelpSheet({
@@ -102,12 +110,12 @@ export function HelpSheet({
           </Section>
           <Section title="Status words">
             <dl className="flex flex-col gap-4">
-              {ACCESS_HELP.map((item) => (
-                <div key={item.access} className="flex flex-col items-start gap-1.5">
+              {STATUS_HELP.map((word) => (
+                <div key={word} className="flex flex-col items-start gap-1.5">
                   <dt>
-                    <AccessChip access={item.access} />
+                    <StatusChip word={word} />
                   </dt>
-                  <dd className="text-fg-muted">{item.text}</dd>
+                  <dd className="text-fg-muted">{STATUS_WORDS[word].meaning}</dd>
                 </div>
               ))}
             </dl>

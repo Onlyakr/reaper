@@ -70,6 +70,7 @@ export function ProcessesTab() {
     query,
     setQuery,
     move: cursor.move,
+    visible,
     active: activeProcess && !rowExit.phaseOf(activeProcess.pid) ? activeProcess : null,
     bulk,
     killing,
@@ -192,6 +193,7 @@ function ProcessRow({
   return (
     <Row
       cursorProps={cursorProps}
+      pid={process.pid}
       label={rowLabel([
         process.name,
         ACCESS_WORD[process.access],

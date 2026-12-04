@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { ClearIcon, Icon } from "@/components/icons";
+import { ShortcutKeys } from "@/components/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { activeRowElement } from "@/features/keyboard/use-row-cursor";
 
 /** The bar under the list while rows are selected. Actions come from the tab. */
@@ -39,16 +41,26 @@ export function BulkActionBar({
       className="mx-4 mt-2 flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-panel bg-raised px-3 py-2"
     >
       <span className="min-w-0 flex-1 truncate text-body text-fg-muted">{count} selected</span>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        disabled={busy}
-        onClick={onClear}
-        aria-label="Clear selection"
-        title="Clear selection"
-      >
-        <Icon icon={ClearIcon} strokeWidth={1.8} />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={onClear}
+              aria-label="Clear selection"
+              aria-keyshortcuts="Escape"
+            />
+          }
+        >
+          <Icon icon={ClearIcon} strokeWidth={1.8} />
+        </TooltipTrigger>
+        <TooltipContent>
+          Clear selection
+          <ShortcutKeys keys="escape" />
+        </TooltipContent>
+      </Tooltip>
       {children}
     </section>
   );
@@ -67,5 +79,22 @@ export function RowCheckbox({
   onToggle: () => void;
 }) {
   if (!selectable) return <span aria-hidden className="size-4 shrink-0" />;
-  return <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={`Select ${name}`} />;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Checkbox
+            checked={checked}
+            onCheckedChange={onToggle}
+            aria-label={`Select ${name}`}
+            aria-keyshortcuts="Space"
+          />
+        }
+      />
+      <TooltipContent>
+        {checked ? "Deselect" : "Select"}
+        <ShortcutKeys keys="space" />
+      </TooltipContent>
+    </Tooltip>
+  );
 }

@@ -14,6 +14,7 @@ import type { ExitPhase } from "./row-progress";
  */
 export function Row({
   cursorProps,
+  pid,
   label,
   description,
   selected,
@@ -21,6 +22,8 @@ export function Row({
   children,
 }: {
   cursorProps: RowCursorProps;
+  /** The PID ⌘C copies. */
+  pid: number;
   label: string;
   description?: string | null;
   selected: boolean;
@@ -31,6 +34,7 @@ export function Row({
   return (
     <li
       {...cursorProps}
+      data-pid={pid}
       aria-label={label}
       aria-describedby={description ? descriptionId : undefined}
       aria-hidden={exit === "collapsing" || undefined}

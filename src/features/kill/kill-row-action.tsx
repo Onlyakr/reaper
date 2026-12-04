@@ -8,11 +8,9 @@ import type { Access } from "@/lib/commands";
 
 import { ACCESS_WORD } from "./access-word";
 
-const ACCESS_TONE = { own: "success", foreign: "warning", protected: "neutral" } as const;
-
 /** The status chip for who owns a Process: Yours, Needs admin password, Protected. */
 export function AccessChip({ access }: { access: Access }) {
-  return <StatusChip tone={ACCESS_TONE[access]}>{ACCESS_WORD[access]}</StatusChip>;
+  return <StatusChip word={ACCESS_WORD[access]} />;
 }
 
 /**

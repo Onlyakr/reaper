@@ -12,6 +12,7 @@ export function useKillTabKeys({
   query,
   setQuery,
   move,
+  visible,
   active,
   bulk,
   killing,
@@ -22,6 +23,8 @@ export function useKillTabKeys({
   query: string;
   setQuery: (query: string) => void;
   move: (by: -1 | 1) => void;
+  /** The rows the list shows, for ⌘A. */
+  visible: readonly KillableRow[];
   active: (KillableRow & { user: string | null }) | null;
   bulk: BulkKill;
   killing: ReadonlySet<number>;
@@ -37,6 +40,7 @@ export function useKillTabKeys({
     toggleSelect: () => {
       if (active && canSelectForKill(active)) bulk.toggle(active.pid);
     },
+    selectAll: () => bulk.selectAll(visible),
     end: () => {
       if (bulk.busy) return;
       if (bulk.selected.size > 0) bulk.killSelected();

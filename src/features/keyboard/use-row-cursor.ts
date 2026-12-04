@@ -17,6 +17,27 @@ export function activeRowElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>(`${ROW}[tabindex="0"]`);
 }
 
+/** A row's buttons, marked by `RowActions`. A Protected row has neither. */
+export type RowButton = "main" | "more";
+
+/**
+ * Presses a row's button the way a click does, so a key takes the very same path: Quit runs,
+ * Kill and Kill as admin open their confirm, More opens its menu. False when the row has none.
+ */
+export function pressRowButton(row: Element | null, which: RowButton): boolean {
+  const button = row?.querySelector<HTMLButtonElement>(`[data-row-action='${which}']`);
+  if (!button || button.disabled) return false;
+  if (which === "more") button.focus();
+  button.click();
+  return true;
+}
+
+/** The PID a row is about (`data-pid` on the row). */
+export function rowPid(row: Element | null): number | null {
+  const pid = row instanceof HTMLElement ? Number(row.dataset.pid) : Number.NaN;
+  return Number.isInteger(pid) ? pid : null;
+}
+
 /**
  * The keyboard's active row in a list (roving focus). ↑ ↓ move real focus, so VoiceOver reads
  * each row. When the focused row, or the button in it, goes away, focus moves to the next row

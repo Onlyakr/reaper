@@ -63,6 +63,10 @@ export function PortsTab() {
     [ports],
   );
   const bulk = useBulkKill(killable, refresh, onEnded);
+  const visibleKillable = useMemo(
+    () => visible.map((port) => ({ pid: port.pid, name: port.processName, access: port.access })),
+    [visible],
+  );
   const searchRef = useRef<HTMLInputElement>(null);
   const cursor = useRowCursor(visible.map(rowKey));
   const activePort = visible.find((port) => rowKey(port) === cursor.active) ?? null;
@@ -71,6 +75,7 @@ export function PortsTab() {
     query,
     setQuery,
     move: cursor.move,
+    visible: visibleKillable,
     active:
       activePort && !rowExit.phaseOf(activePort.pid)
         ? { ...activePort, name: activePort.processName }
@@ -167,6 +172,7 @@ function PortRow({
   return (
     <Row
       cursorProps={cursorProps}
+      pid={port.pid}
       label={rowLabel([
         `${port.processName} on port ${port.port}`,
         ACCESS_WORD[port.access],

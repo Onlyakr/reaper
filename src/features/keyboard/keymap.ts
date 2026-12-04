@@ -4,14 +4,23 @@ export type KeyCommand =
   | { kind: "focusSearch" }
   | { kind: "move"; by: -1 | 1 }
   | { kind: "toggleSelect" }
+  | { kind: "selectAll" }
   | { kind: "end" }
   | { kind: "forceEnd" }
+  | { kind: "mainAction" }
+  | { kind: "moreActions" }
+  | { kind: "copyPid" }
   | { kind: "refresh" }
   | { kind: "escape" }
-  | { kind: "help" };
+  | { kind: "help" }
+  | { kind: "settings" }
+  | { kind: "palette" };
 
-/** Where focus is: a dialog handles its own keys, a text field keeps typing keys. */
-export type FocusKind = "dialog" | "text" | "control" | "other";
+/**
+ * Where focus is: a dialog handles its own keys, a text field keeps typing keys, a control keeps
+ * the keys it uses itself, and a row takes the row keys (Return, →, ⌘C).
+ */
+export type FocusKind = "dialog" | "text" | "control" | "row" | "other";
 
 export interface KeyPress {
   key: string;
@@ -20,6 +29,8 @@ export interface KeyPress {
   ctrlKey: boolean;
   shiftKey: boolean;
   focus: FocusKind;
+  /** Text is selected on the page, so ⌘C copies it instead of the PID. */
+  textSelected?: boolean;
 }
 
 const TAB_KEYS: Record<string, 0 | 1 | 2> = { "1": 0, "2": 1, "3": 2 };
@@ -27,22 +38,29 @@ const TAB_KEYS: Record<string, 0 | 1 | 2> = { "1": 0, "2": 1, "3": 2 };
 export function commandFor(press: KeyPress): KeyCommand | null {
   const { key, metaKey, altKey, ctrlKey, shiftKey, focus } = press;
   if (focus === "dialog" || ctrlKey) return null;
+  const typing = focus === "text";
   // `?` is Shift-/ on every layout, so it is matched before Shift chords are dropped.
-  if (key === "?" && !metaKey && !altKey) return focus === "text" ? null : { kind: "help" };
+  if (key === "?" && !metaKey && !altKey) return typing ? null : { kind: "help" };
   if (shiftKey) return null;
-  if (metaKey && !altKey && key === "/") return { kind: "help" };
 
   if (metaKey) {
     if (key === "Backspace") {
       // In the search field ⌘⌫ deletes the text, as everywhere on macOS.
-      if (focus === "text") return null;
+      if (typing) return null;
       return { kind: altKey ? "forceEnd" : "end" };
     }
     if (altKey) return null;
     const lower = key.toLowerCase();
     if (lower in TAB_KEYS) return { kind: "tab", index: TAB_KEYS[lower] };
+    if (lower === "/") return { kind: "help" };
+    if (lower === ",") return { kind: "settings" };
+    if (lower === "k") return { kind: "palette" };
     if (lower === "f") return { kind: "focusSearch" };
     if (lower === "r") return { kind: "refresh" };
+    // In a field these keep their text meaning: select all, copy.
+    if (lower === "a") return typing ? null : { kind: "selectAll" };
+    if (lower === "c") return focus === "row" && !press.textSelected ? { kind: "copyPid" } : null;
+    if (lower === ".") return typing ? null : { kind: "moreActions" };
     return null;
   }
 
@@ -51,15 +69,23 @@ export function commandFor(press: KeyPress): KeyCommand | null {
   if (key === "ArrowUp" && focus !== "control") return { kind: "move", by: -1 };
   if (key === "ArrowDown" && focus !== "control") return { kind: "move", by: 1 };
   if (key === "Escape") return { kind: "escape" };
-  // A focused button or checkbox presses itself on Space; a text field types it.
-  if (key === " " && focus === "other") return { kind: "toggleSelect" };
+  if (key === "/") return typing ? null : { kind: "focusSearch" };
+  // A focused button presses itself on Return and Space; a text field types them.
+  if (focus === "row") {
+    if (key === "Enter") return { kind: "mainAction" };
+    if (key === "ArrowRight") return { kind: "moreActions" };
+  }
+  if (key === " " && (focus === "row" || focus === "other")) return { kind: "toggleSelect" };
   return null;
 }
 
 /** Classifies the focused element for `commandFor`. */
 export function focusKindOf(element: Element | null): FocusKind {
   if (!element) return "other";
-  if (element.closest("[role='alertdialog'], [role='dialog']")) return "dialog";
+  // An open menu or listbox moves through its own items with the arrows and closes on Esc.
+  if (element.closest("[role='alertdialog'], [role='dialog'], [role='menu'], [role='listbox']")) {
+    return "dialog";
+  }
   if (element instanceof HTMLTextAreaElement) return "text";
   if (element instanceof HTMLInputElement) {
     return ["checkbox", "radio", "button", "submit", "range"].includes(element.type)
@@ -74,6 +100,7 @@ export function focusKindOf(element: Element | null): FocusKind {
   ) {
     return "control";
   }
+  if (element.matches("[data-row]")) return "row";
   return "other";
 }
 

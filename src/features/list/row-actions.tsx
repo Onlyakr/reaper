@@ -43,7 +43,9 @@ export interface MoreAction {
   keys?: string;
 }
 
-const MAIN_KEYS = "mod+backspace";
+/** Return on the row, or on the button itself. ⌘⌫ also works (Help lists both). */
+const MAIN_KEYS = "enter";
+const MORE_KEYS = "mod+period";
 
 /**
  * A row's actions, always visible: the main action and a More menu. While the main action runs
@@ -109,7 +111,8 @@ function IdleActions({
               variant="secondary"
               onClick={main.onClick}
               aria-label={main.accessibleName}
-              aria-keyshortcuts="Meta+Backspace"
+              aria-keyshortcuts="Enter Meta+Backspace"
+              data-row-action="main"
             />
           }
         >
@@ -144,14 +147,23 @@ function MoreMenu({ target, items }: { target: string; items: readonly MoreActio
           render={
             <DropdownMenuTrigger
               render={
-                <Button size="icon-sm" variant="ghost" aria-label={`More actions for ${target}`} />
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`More actions for ${target}`}
+                  aria-keyshortcuts="Meta+. ArrowRight"
+                  data-row-action="more"
+                />
               }
             />
           }
         >
           <Icon icon={MoreIcon} strokeWidth={2} />
         </TooltipTrigger>
-        <TooltipContent>More: {items.map((item) => item.label).join(", ")}</TooltipContent>
+        <TooltipContent>
+          More: {items.map((item) => item.label).join(", ")}
+          <ShortcutKeys keys={MORE_KEYS} />
+        </TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-60">
         {items.map((item) => (
