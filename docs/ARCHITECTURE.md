@@ -10,7 +10,7 @@
 | Core      | Rust (edition 2024). AppKit through `objc2-app-kit` for Apps. `sysinfo` for Processes. `libc` for signals. `lsof` (ships with macOS) for Listening Ports. `thiserror` errors |
 | Elevation | `/usr/bin/osascript` running `do shell script "kill -TERM <pid>" with administrator privileges` (ADR 0002)                                                                   |
 | Build     | `tauri build` to `Reaper.app`, ad-hoc signed, installed to `/Applications` by hand. GitHub Releases for tagged versions                                                      |
-| CI        | GitHub Actions on `macos-latest`: UI checks and tests, Rust fmt, clippy and tests, then a debug `tauri build`                                                                |
+| CI        | GitHub Actions on `macos-15`: UI checks and tests, Rust fmt, clippy and tests, then a debug `tauri build`                                                                    |
 
 Add packages with `vp add` and crates with `cargo add`. Every new dependency needs a reason in the pull request.
 
