@@ -241,7 +241,7 @@ function focusQuietly(element: HTMLElement) {
     },
     { once: true },
   );
-  element.focus({ focusVisible: true } as FocusOptions);
+  element.focus({ focusVisible: true });
 }
 
 /** Traffic lights, the tabs (icon and name), then Help and Settings. The drag region. */

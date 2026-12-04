@@ -2,12 +2,10 @@
 export { HugeiconsIcon as Icon } from "@hugeicons/react";
 export {
   Activity01Icon as ProcessesIcon,
-  Alert02Icon as WarningIcon,
   ArrowDown01Icon as ChevronDownIcon,
   ArrowLeft01Icon as BackIcon,
   ArrowRight01Icon as NextIcon,
   Cancel01Icon as ClearIcon,
-  Copy01Icon as CopyIcon,
   DashboardSquare01Icon as AppsIcon,
   Download04Icon as UpdateIcon,
   HelpCircleIcon as HelpIcon,
