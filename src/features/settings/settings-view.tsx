@@ -9,12 +9,14 @@ import {
   getSettings,
   setGracePeriod,
   setLaunchAtLogin,
+  setMenuBarOnly,
   setShortcut,
   setShortcutRecording,
   type Settings,
 } from "@/lib/commands";
 
 import { captureShortcut } from "./shortcut-keys";
+import { markWindowMode } from "./window-mode";
 
 const DEFAULT_SHORTCUT = "alt+super+KeyK";
 
@@ -110,7 +112,10 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header data-tauri-drag-region className="flex h-13 shrink-0 items-center gap-2 px-3">
+      <header
+        data-tauri-drag-region
+        className="flex h-12 shrink-0 items-center gap-2 px-3 in-data-[window=normal]:pl-20"
+      >
         <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={onClose}>
           <Icon icon={BackIcon} />
         </Button>
@@ -132,6 +137,28 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
               checked={settings?.launchAtLogin ?? false}
               disabled={settings === null}
               onCheckedChange={(checked) => void apply(setLaunchAtLogin(checked))}
+            />
+          </Row>
+          <Row
+            label="Show Reaper in the menu bar only"
+            hint={
+              <p className="text-caption text-fg-muted">
+                No Dock icon. Reaper opens under its menu bar icon and hides when you click away.
+              </p>
+            }
+          >
+            <Switch
+              aria-label="Show Reaper in the menu bar only"
+              checked={settings?.menuBarOnly ?? false}
+              disabled={settings === null}
+              onCheckedChange={(checked) =>
+                void apply(
+                  setMenuBarOnly(checked).then((next) => {
+                    markWindowMode(next.menuBarOnly);
+                    return next;
+                  }),
+                )
+              }
             />
           </Row>
           <Row

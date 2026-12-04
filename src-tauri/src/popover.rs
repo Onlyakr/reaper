@@ -1,8 +1,12 @@
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager, PhysicalPosition, Rect, WebviewWindow};
+use tauri::window::Color;
+use tauri::{
+    ActivationPolicy, AppHandle, LogicalSize, Manager, PhysicalPosition, Rect, Theme,
+    TitleBarStyle, WebviewWindow,
+};
 
 pub const MAIN_WINDOW: &str = "main";
 pub const TRAY_ID: &str = "reaper";
@@ -13,9 +17,19 @@ const GAP_BELOW_ICON: f64 = 4.0;
 /// A hide this recent means the click was the one that closed it, so it must not reopen.
 const REOPEN_DEBOUNCE: Duration = Duration::from_millis(300);
 
-/// Window state for menu bar mode: hides on blur, except while an admin dialog is open.
+/// Normal mode size, and the popover size in Menu bar only mode (DESIGN.md, Window).
+const NORMAL_SIZE: (f64, f64) = (480.0, 640.0);
+const POPOVER_SIZE: (f64, f64) = (420.0, 560.0);
+
+/// The opaque window colours from DESIGN.md: Ink in dark, porcelain in light.
+const INK: Color = Color(0x11, 0x11, 0x13, 0xff);
+const PORCELAIN: Color = Color(0xfa, 0xfa, 0xfa, 0xff);
+
+/// Which window mode Reaper is in, and, in Menu bar only mode, the popover's blur state:
+/// it hides on blur, except while an admin dialog is open.
 #[derive(Default)]
 pub struct Popover {
+    menu_bar_only: AtomicBool,
     hidden_by_blur_at: Mutex<Option<Instant>>,
     held_open: AtomicUsize,
 }
@@ -31,6 +45,10 @@ impl Drop for HoldOpen<'_> {
 }
 
 impl Popover {
+    pub fn is_menu_bar_only(&self) -> bool {
+        self.menu_bar_only.load(Ordering::SeqCst)
+    }
+
     pub fn hold_open(&self) -> HoldOpen<'_> {
         self.held_open.fetch_add(1, Ordering::SeqCst);
         HoldOpen(self)
@@ -126,22 +144,127 @@ fn place_under(window: &WebviewWindow, icon: Rect) -> tauri::Result<()> {
     window.set_position(PhysicalPosition::new(x, y))
 }
 
-/// Shows the window under the tray icon (or at `anchor` when the click gave one) and focuses it.
+pub fn background_for(theme: Theme) -> Color {
+    match theme {
+        Theme::Light => PORCELAIN,
+        _ => INK,
+    }
+}
+
+/// Paints the window in the colour for the current appearance, so the first frame before the
+/// page loads is never white. Called at startup and on every appearance change.
+pub fn paint_background(window: &WebviewWindow) {
+    let theme = window.theme().unwrap_or(Theme::Dark);
+    if let Err(error) = window.set_background_color(Some(background_for(theme))) {
+        eprintln!("reaper: could not set the window colour: {error}");
+    }
+}
+
+/// Switches between a normal window with a Dock icon and the Menu bar only popover, at runtime.
+pub fn apply_mode(app: &AppHandle, menu_bar_only: bool) {
+    app.state::<Popover>()
+        .menu_bar_only
+        .store(menu_bar_only, Ordering::SeqCst);
+    let Some(window) = main_window(app) else {
+        return;
+    };
+    #[cfg(target_os = "macos")]
+    let policy = if menu_bar_only {
+        ActivationPolicy::Accessory
+    } else {
+        ActivationPolicy::Regular
+    };
+    #[cfg(target_os = "macos")]
+    if let Err(error) = app.set_activation_policy(policy) {
+        eprintln!("reaper: could not change the activation policy: {error}");
+    }
+    let (width, height) = if menu_bar_only {
+        POPOVER_SIZE
+    } else {
+        NORMAL_SIZE
+    };
+    // Decorations first: turning them back on resets the style mask, and the overlay title
+    // bar has to be applied on top of it. tao re-applies the traffic light inset on draw.
+    let result = window
+        .set_decorations(!menu_bar_only)
+        .and_then(|()| {
+            if menu_bar_only {
+                Ok(())
+            } else {
+                window.set_title_bar_style(TitleBarStyle::Overlay)
+            }
+        })
+        .and_then(|()| window.set_resizable(!menu_bar_only))
+        .and_then(|()| window.set_always_on_top(menu_bar_only))
+        .and_then(|()| window.set_visible_on_all_workspaces(menu_bar_only))
+        .and_then(|()| window.set_size(LogicalSize::new(width, height)));
+    if let Err(error) = result {
+        eprintln!("reaper: could not change the window mode: {error}");
+    }
+    if !menu_bar_only && let Err(error) = window.center() {
+        eprintln!("reaper: could not center the window: {error}");
+    }
+}
+
+/// Brings Reaper to the front so the next key press goes to it, not to the App behind it.
+/// A global shortcut or tray click does not activate an app on its own.
+fn activate(app: &AppHandle) {
+    let result = app.run_on_main_thread(|| {
+        #[cfg(target_os = "macos")]
+        if let Some(mtm) = objc2::MainThreadMarker::new() {
+            let ns_app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+            // `activate` (macOS 14) may decline when another app is active; Reaper supports 13
+            // and the user asked for it with a shortcut or a click, so take focus outright.
+            #[allow(deprecated)]
+            ns_app.activateIgnoringOtherApps(true);
+        }
+    });
+    if let Err(error) = result {
+        eprintln!("reaper: could not activate Reaper: {error}");
+    }
+}
+
+/// Shows the window and gives it keyboard focus. In Menu bar only mode it opens under the tray
+/// icon (or at `anchor` when the click gave one).
 pub fn show(app: &AppHandle, anchor: Option<Rect>) {
     let Some(window) = main_window(app) else {
         return;
     };
-    if let Some(icon) = anchor.or_else(|| tray_rect(app))
-        && let Err(error) = place_under(&window, icon)
-    {
-        eprintln!("reaper: could not place the window under the tray icon: {error}");
+    if app.state::<Popover>().is_menu_bar_only() {
+        if let Some(icon) = anchor.or_else(|| tray_rect(app))
+            && let Err(error) = place_under(&window, icon)
+        {
+            eprintln!("reaper: could not place the window under the tray icon: {error}");
+        }
+    } else {
+        #[cfg(target_os = "macos")]
+        if let Err(error) = app.show() {
+            eprintln!("reaper: could not unhide Reaper: {error}");
+        }
+        if window.is_minimized().unwrap_or(false)
+            && let Err(error) = window.unminimize()
+        {
+            eprintln!("reaper: could not restore the window: {error}");
+        }
     }
-    if let Err(error) = window.show().and_then(|()| window.set_focus()) {
+    if let Err(error) = window.show() {
         eprintln!("reaper: could not show the window: {error}");
+    }
+    activate(app);
+    if let Err(error) = window.set_focus() {
+        eprintln!("reaper: could not focus the window: {error}");
     }
 }
 
+/// In normal mode this hides the whole app, so focus goes back to the App that had it.
 pub fn hide(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    if !app.state::<Popover>().is_menu_bar_only() {
+        if let Err(error) = app.hide() {
+            eprintln!("reaper: could not hide Reaper: {error}");
+        }
+        return;
+    }
     if let Some(window) = main_window(app)
         && let Err(error) = window.hide()
     {
@@ -149,28 +272,56 @@ pub fn hide(app: &AppHandle) {
     }
 }
 
-/// Esc with nothing left to clear closes the popover.
-#[tauri::command]
-pub fn hide_window(app: AppHandle) {
-    hide(&app);
+/// The red close button hides the window; Reaper keeps running in the menu bar.
+pub fn close(app: &AppHandle) {
+    if let Some(window) = main_window(app)
+        && let Err(error) = window.hide()
+    {
+        eprintln!("reaper: could not hide the window: {error}");
+    }
 }
 
-/// Opens the window if it is closed, closes it if it is open.
+/// Esc with nothing left to clear closes the popover. A normal window stays open.
+#[tauri::command]
+pub fn hide_window(app: AppHandle) {
+    if app.state::<Popover>().is_menu_bar_only() {
+        hide(&app);
+    }
+}
+
+/// The shortcut: shows and focuses the window, or hides it when it already has focus.
 pub fn toggle(app: &AppHandle, anchor: Option<Rect>) {
     let Some(window) = main_window(app) else {
         return;
     };
-    if window.is_visible().unwrap_or(false) {
+    let visible = window.is_visible().unwrap_or(false);
+    let in_front = visible && window.is_focused().unwrap_or(false);
+    if app.state::<Popover>().is_menu_bar_only() {
+        if visible {
+            hide(app);
+        } else if !app.state::<Popover>().just_hidden_by_blur() {
+            show(app, anchor);
+        }
+    } else if in_front {
         hide(app);
-    } else if !app.state::<Popover>().just_hidden_by_blur() {
+    } else {
         show(app, anchor);
+    }
+}
+
+/// The tray icon: toggles the popover in Menu bar only mode, opens or focuses the normal window.
+pub fn on_tray_click(app: &AppHandle, anchor: Rect) {
+    if app.state::<Popover>().is_menu_bar_only() {
+        toggle(app, Some(anchor));
+    } else {
+        show(app, None);
     }
 }
 
 /// Wired to the main window's focus events.
 pub fn on_focus_changed(app: &AppHandle, focused: bool) {
     let popover = app.state::<Popover>();
-    if focused || popover.is_held_open() {
+    if focused || !popover.is_menu_bar_only() || popover.is_held_open() {
         return;
     }
     popover.mark_hidden_by_blur();
@@ -235,6 +386,12 @@ mod tests {
             origin_under(icon, (420.0, 560.0), left_screen, 4.0),
             (-420, 52)
         );
+    }
+
+    #[test]
+    fn paints_ink_in_dark_and_porcelain_in_light() {
+        assert_eq!(background_for(Theme::Dark), Color(0x11, 0x11, 0x13, 0xff));
+        assert_eq!(background_for(Theme::Light), Color(0xfa, 0xfa, 0xfa, 0xff));
     }
 
     #[test]

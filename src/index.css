@@ -6,7 +6,7 @@
 :root {
   color-scheme: light dark;
 
-  --bg: transparent;
+  --bg: #fafafa;
   --surface: #ffffff99;
   --fg: -apple-system-label;
   --fg-muted: -apple-system-secondary-label;
@@ -20,6 +20,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --bg: #111113;
     --surface: #1e1e1e99;
     --danger: #ff453a;
     --warning: #ff9f0a;

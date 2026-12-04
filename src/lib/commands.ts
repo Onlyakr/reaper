@@ -125,6 +125,8 @@ export interface Settings {
   shortcut: ShortcutStatus;
   /** 1 to 10. */
   gracePeriodSecs: number;
+  /** No Dock icon; the window is a popover under the tray icon. */
+  menuBarOnly: boolean;
 }
 
 export function getSettings(): Promise<Settings> {
@@ -144,6 +146,11 @@ export function setGracePeriod(secs: number): Promise<Settings> {
   return invoke<Settings>("set_grace_period", { secs });
 }
 
+/** Switches the window mode at once and saves it. */
+export function setMenuBarOnly(enabled: boolean): Promise<Settings> {
+  return invoke<Settings>("set_menu_bar_only", { enabled });
+}
+
 /** Fired when the tray menu's "Settings…" is chosen. */
 export function onOpenSettings(handler: () => void): Promise<UnlistenFn> {
   return listen("open-settings", handler);
@@ -151,7 +158,7 @@ export function onOpenSettings(handler: () => void): Promise<UnlistenFn> {
 
 // Window
 
-/** Closes the menu bar popover. */
+/** Closes the menu bar popover; does nothing to a normal window. */
 export function hideWindow(): Promise<void> {
   return invoke<void>("hide_window");
 }

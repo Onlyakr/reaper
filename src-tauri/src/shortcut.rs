@@ -98,7 +98,8 @@ fn key_label(key: Code) -> String {
     }
 }
 
-/// The global shortcut plugin, with Reaper's handler: each press toggles the window.
+/// The global shortcut plugin, with Reaper's handler: a press shows and focuses the window,
+/// or hides it when it is already in front.
 pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
     tauri_plugin_global_shortcut::Builder::new()
         .with_handler(
