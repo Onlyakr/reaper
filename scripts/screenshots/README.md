@@ -10,3 +10,11 @@ node scripts/screenshots/capture.mjs .scratch/pw
 ```
 
 Needs Google Chrome in /Applications and `cwebp` (`brew install webp`). The script starts its own dev server on port 5397.
+
+## Live demo for the site
+
+`build-demo.mjs` builds the same UI on the same mock, plus `demo/driver.ts` (a scripted tour: type 3000, Kill node, then Quit 2 Apps, in a loop), into `site/public/demo/` with relative URLs. The site plays it in an iframe and starts or pauses it with `postMessage`. Run it from the repo root after UI changes, and commit the output:
+
+```sh
+node scripts/screenshots/build-demo.mjs
+```

@@ -203,14 +203,33 @@ async function handle(cmd: string, args: Record<string, unknown>): Promise<unkno
 
 export type UnlistenFn = () => void;
 
-export async function listen(_event: string, _handler: unknown): Promise<UnlistenFn> {
-  return () => {};
+type Handler = (event: { payload: unknown }) => void;
+const handlers = new Map<string, Set<Handler>>();
+const FOCUS = "\0focus";
+
+function subscribe(event: string, handler: Handler): UnlistenFn {
+  const set = handlers.get(event) ?? new Set<Handler>();
+  handlers.set(event, set);
+  set.add(handler);
+  return () => set.delete(handler);
+}
+
+const emit = (event: string, payload: unknown = null) =>
+  handlers.get(event)?.forEach((handler) => handler({ payload }));
+
+export async function listen(event: string, handler: Handler): Promise<UnlistenFn> {
+  return subscribe(event, handler);
 }
 
 export function getCurrentWindow() {
   return {
-    onFocusChanged:
-      async (_h: unknown): Promise<UnlistenFn> =>
-      () => {},
+    onFocusChanged: async (handler: Handler): Promise<UnlistenFn> => subscribe(FOCUS, handler),
   };
+}
+
+/** For the site's live demo (demo/driver.ts): bring every ended Target back and reload the lists. */
+export function resetDemo() {
+  ended.clear();
+  emit("apps-changed");
+  emit(FOCUS, true);
 }

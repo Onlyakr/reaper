@@ -2,11 +2,12 @@
 // Usage: node scripts/screenshots/capture.mjs <dir that holds node_modules/playwright-core> [out dir]
 // Needs Google Chrome and cwebp. See README.md in this folder.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { appIcons } from "./app-icons.mjs";
 
 const [pwDir, outArg] = process.argv.slice(2);
 if (!pwDir) {
@@ -18,42 +19,6 @@ const out = outArg ?? join(repo, "site/public/screens");
 const { chromium } = createRequire(join(pwDir, "x.js"))("playwright-core");
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const APP_URL = "http://localhost:5397/";
-
-// The demo Apps (src-tauri/src/demo.rs). An App missing on this Mac, or one whose icon lives only
-// in an asset catalog, keeps the monogram the real app shows when it has no icon.
-const DEMO_APPS = ["Figma", "Music", "Notes", "Safari", "Slack", "Xcode"];
-const APP_DIRS = [
-  "/Applications",
-  "/System/Applications",
-  "/System/Cryptexes/App/System/Applications",
-];
-
-function appIcons() {
-  const tmp = mkdtempSync(join(tmpdir(), "reaper-icons-"));
-  const icons = {};
-  for (const name of DEMO_APPS) {
-    const app = APP_DIRS.map((d) => join(d, `${name}.app`)).find(existsSync);
-    if (!app) continue;
-    try {
-      const plist = join(app, "Contents/Info.plist");
-      let file = execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleIconFile", plist])
-        .toString()
-        .trim();
-      if (!file.endsWith(".icns")) file += ".icns";
-      const icns = join(app, "Contents/Resources", file);
-      if (!existsSync(icns)) continue;
-      const png = join(tmp, `${name}.png`);
-      execFileSync("sips", ["-s", "format", "png", "-Z", "64", icns, "--out", png], {
-        stdio: "ignore",
-      });
-      icons[name] = `data:image/png;base64,${readFileSync(png).toString("base64")}`;
-    } catch {
-      // No CFBundleIconFile: keep the monogram.
-    }
-  }
-  rmSync(tmp, { recursive: true, force: true });
-  return icons;
-}
 
 async function waitForServer() {
   for (let i = 0; i < 100; i++) {

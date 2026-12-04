@@ -30,7 +30,12 @@ export default defineConfig({
     "*.rs": "rustfmt --edition 2024",
   },
   fmt: {
-    ignorePatterns: ["src-tauri/target/**", "src-tauri/gen/**", "site/pnpm-lock.yaml"],
+    ignorePatterns: [
+      "src-tauri/target/**",
+      "src-tauri/gen/**",
+      "site/pnpm-lock.yaml",
+      "site/public/demo/**",
+    ],
   },
   lint: {
     plugins: ["react", "typescript", "oxc"],
