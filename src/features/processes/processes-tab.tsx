@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { RollingNumber } from "@/components/rolling-number";
 import { Button } from "@/components/ui/button";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
 import { AccessChip, KillRowAction } from "@/features/kill/kill-row-action";
@@ -12,9 +13,10 @@ import { ListArea, ListError, ListMessage, Row, RowText, SkeletonRows } from "@/
 import { SearchField } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { TabIntro } from "@/features/list/tab-intro";
+import type { ExitPhase } from "@/features/list/row-progress";
 import { useRowExit } from "@/features/list/use-row-exit";
 import type { ProcessInfo, ProcessSort } from "@/lib/commands";
-import { formatCpu, formatMemory } from "./format";
+import { memoryParts } from "./format";
 import { searchProcesses } from "./search";
 import { useProcesses } from "./use-processes";
 
@@ -64,14 +66,22 @@ export function ProcessesTab() {
     query,
     setQuery,
     move: cursor.move,
-    active: activeProcess,
+    active: activeProcess && !rowExit.phaseOf(activeProcess.pid) ? activeProcess : null,
     bulk,
     killing,
     requestKill,
     refresh,
   });
 
-  const count = processes === null ? null : searching ? `${visible.length} found` : COUNT[sort];
+  const count =
+    processes === null ? null : searching ? (
+      <>
+        <RollingNumber value={visible.length} /> found
+      </>
+    ) : (
+      COUNT[sort]
+    );
+  const roll = visible.length <= DEFAULT_LIMIT;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -110,8 +120,9 @@ export function ProcessesTab() {
                 key={process.pid}
                 process={process}
                 cursorProps={cursor.rowProps(process.pid)}
-                leaving={rowExit.isLeaving(process.pid)}
+                exit={rowExit.phaseOf(process.pid)}
                 killing={killing.has(process.pid) || bulk.running.has(process.pid)}
+                roll={roll}
                 selected={bulk.selected.has(process.pid)}
                 onToggle={() => bulk.toggle(process.pid)}
                 onKill={() => requestKill(killRequestFor(process))}
@@ -167,23 +178,26 @@ function SortControl({
 function ProcessRow({
   process,
   cursorProps,
-  leaving,
+  exit,
   killing,
+  roll,
   selected,
   onToggle,
   onKill,
 }: {
   process: ProcessInfo;
   cursorProps: RowCursorProps;
-  leaving: boolean;
+  exit: ExitPhase | null;
   killing: boolean;
+  roll: boolean;
   selected: boolean;
   onToggle: () => void;
   onKill: () => void;
 }) {
   const isProtected = process.access === "protected";
+  const memory = memoryParts(process.memory);
   return (
-    <Row cursorProps={cursorProps} selected={selected} leaving={leaving}>
+    <Row cursorProps={cursorProps} selected={selected} exit={exit}>
       <RowCheckbox
         name={`${process.name} (PID ${process.pid})`}
         checked={selected}
@@ -198,8 +212,17 @@ function ProcessRow({
         </span>
       </RowText>
       <div className="flex w-16 shrink-0 flex-col items-end gap-1 font-mono text-caption leading-tight tabular-nums">
-        <span className={isProtected ? "text-fg-muted" : ""}>{formatCpu(process.cpu)}</span>
-        <span className="text-fg-muted">{formatMemory(process.memory)}</span>
+        <span className={isProtected ? "text-fg-muted" : ""}>
+          <RollingNumber value={Math.max(0, process.cpu)} decimals={1} suffix="%" roll={roll} />
+        </span>
+        <span className="text-fg-muted">
+          <RollingNumber
+            value={memory.value}
+            decimals={memory.decimals}
+            suffix={` ${memory.unit}`}
+            roll={roll}
+          />
+        </span>
       </div>
       <KillRowAction
         name={process.name}
@@ -207,6 +230,7 @@ function ProcessRow({
         access={process.access}
         protectedReason={process.protectedReason}
         killing={killing}
+        exit={exit}
         onKill={onKill}
       />
     </Row>

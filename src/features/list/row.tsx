@@ -5,27 +5,33 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ACTIVE_ROW, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
 
-/** One 52 px row of a list. A leaving row fades and collapses, and is hidden from VoiceOver. */
+import type { ExitPhase } from "./row-progress";
+
+/**
+ * One 52 px row of a list. An ended row stops taking clicks; a collapsing one fades and collapses,
+ * and is hidden from VoiceOver.
+ */
 export function Row({
   cursorProps,
   selected,
-  leaving,
+  exit,
   children,
 }: {
   cursorProps: RowCursorProps;
   selected: boolean;
-  leaving: boolean;
+  exit: ExitPhase | null;
   children: ReactNode;
 }) {
   return (
     <li
       {...cursorProps}
-      aria-hidden={leaving || undefined}
+      aria-hidden={exit === "collapsing" || undefined}
       className={cn(
         "flex h-13 items-center gap-3 overflow-hidden border-b px-4",
         ACTIVE_ROW,
         selected && "bg-hover",
-        leaving && "pointer-events-none animate-row-exit motion-reduce:animate-none",
+        exit !== null && "pointer-events-none",
+        exit === "collapsing" && "animate-row-exit motion-reduce:animate-none",
       )}
     >
       {children}

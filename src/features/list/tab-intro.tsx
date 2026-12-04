@@ -7,7 +7,7 @@ export function TabIntro({
   children,
 }: {
   title: string;
-  count: string | null;
+  count: ReactNode;
   children: ReactNode;
 }) {
   return (

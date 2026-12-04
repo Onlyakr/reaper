@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { copyPid, copyToClipboard } from "@/features/list/copy";
 import { ProtectedLock, RowActions, type MoreAction } from "@/features/list/row-actions";
+import type { ExitPhase } from "@/features/list/row-progress";
 import { StatusChip } from "@/features/list/status-chip";
 import type { Access } from "@/lib/commands";
 
@@ -28,6 +29,7 @@ export function KillRowAction({
   access,
   protectedReason,
   killing,
+  exit,
   onKill,
 }: {
   name: string;
@@ -36,6 +38,7 @@ export function KillRowAction({
   access: Access;
   protectedReason: string | null;
   killing: boolean;
+  exit: ExitPhase | null;
   onKill: () => void;
 }) {
   if (access === "protected") {
@@ -62,6 +65,7 @@ export function KillRowAction({
           busyLabel: "Killing…",
           accessibleName: `${access === "foreign" ? "Kill as admin" : "Kill"} ${name}, PID ${pid}`,
           busy: killing,
+          exit,
           onClick: onKill,
         }}
         more={more}

@@ -1,5 +1,6 @@
 import { Icon, LockIcon, MoreIcon } from "@/components/icons";
 import { ShortcutKeys } from "@/components/shortcut-keys";
+import StatusMark from "@/components/status-mark";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,6 +11,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
+import { rowProgress, type ExitPhase, type RowProgress } from "./row-progress";
+
 /** The labelled button a row always shows: Quit, Kill or Kill as admin…. */
 export interface MainAction {
   label: string;
@@ -17,6 +20,8 @@ export interface MainAction {
   /** Includes the Target, so VoiceOver says what it ends: "Quit Discord". */
   accessibleName: string;
   busy: boolean;
+  /** Set once the Target ended, while the row shows its check and collapses. */
+  exit: ExitPhase | null;
   onClick: () => void;
 }
 
@@ -30,7 +35,11 @@ export interface MoreAction {
 
 const MAIN_KEYS = "mod+backspace";
 
-/** A row's actions, always visible: the main action and a More menu. */
+/**
+ * A row's actions, always visible: the main action and a More menu. While the main action runs
+ * they give way to a mark, which turns into a check if the Target ended; any other outcome brings
+ * the buttons back. The live region says each step, as the row itself goes quiet when it collapses.
+ */
 export function RowActions({
   target,
   main,
@@ -40,22 +49,46 @@ export function RowActions({
   main: MainAction;
   more: readonly MoreAction[];
 }) {
+  const progress = rowProgress(main.busy, main.exit);
   return (
     <div className="flex shrink-0 items-center gap-1">
+      <span aria-live="polite" className="sr-only">
+        {progress === "running" && `${target}: ${main.busyLabel}`}
+        {progress === "ended" && `${target}: Ended`}
+      </span>
+      {progress === "idle" ? (
+        <IdleActions target={target} main={main} more={more} />
+      ) : (
+        <EndProgress progress={progress} label={main.busyLabel} />
+      )}
+    </div>
+  );
+}
+
+function IdleActions({
+  target,
+  main,
+  more,
+}: {
+  target: string;
+  main: MainAction;
+  more: readonly MoreAction[];
+}) {
+  return (
+    <>
       <Tooltip>
         <TooltipTrigger
           render={
             <Button
               size="xs"
               variant="secondary"
-              disabled={main.busy}
               onClick={main.onClick}
               aria-label={main.accessibleName}
               aria-keyshortcuts="Meta+Backspace"
             />
           }
         >
-          {main.busy ? main.busyLabel : main.label}
+          {main.label}
         </TooltipTrigger>
         <TooltipContent>
           {main.accessibleName}
@@ -63,7 +96,18 @@ export function RowActions({
         </TooltipContent>
       </Tooltip>
       <MoreMenu target={target} items={more} />
-    </div>
+    </>
+  );
+}
+
+/** The mark in the action slot: spinning while the end runs, a check once the Target ended. */
+function EndProgress({ progress, label }: { progress: RowProgress; label: string }) {
+  const ended = progress === "ended";
+  return (
+    <span aria-hidden className="flex h-6.5 items-center gap-1.5 px-1 text-caption text-fg-muted">
+      <StatusMark status={ended ? "done" : "running"} size={16} strokeWidth={1.8} />
+      {ended ? "Ended" : label}
+    </span>
   );
 }
 

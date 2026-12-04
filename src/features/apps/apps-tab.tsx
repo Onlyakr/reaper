@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 
+import { RollingNumber } from "@/components/rolling-number";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { BulkActionBar, RowCheckbox } from "@/features/bulk/bulk-action-bar";
@@ -15,6 +16,7 @@ import { SearchField } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { StatusChip } from "@/features/list/status-chip";
 import { TabIntro } from "@/features/list/tab-intro";
+import type { ExitPhase } from "@/features/list/row-progress";
 import { hasEnded, useRowExit } from "@/features/list/use-row-exit";
 import { quitApp, type RunningApp } from "@/lib/commands";
 import { toastOutcome } from "@/lib/toast-outcome";
@@ -117,12 +119,14 @@ export function AppsTab() {
     end: () => {
       if (bulk.busy) return;
       if (chosen.length > 0) endAll(chosen, false);
-      else if (activeApp && !pending.has(activeApp.pid)) end(activeApp, false);
+      else if (activeApp && !pending.has(activeApp.pid) && !rowExit.phaseOf(activeApp.pid))
+        end(activeApp, false);
     },
     forceEnd: () => {
       if (bulk.busy) return;
       if (chosen.length > 0) forceQuitSelected();
-      else if (activeApp && !pending.has(activeApp.pid)) forceQuit(activeApp);
+      else if (activeApp && !pending.has(activeApp.pid) && !rowExit.phaseOf(activeApp.pid))
+        forceQuit(activeApp);
     },
     refresh,
     escape: () => {
@@ -135,7 +139,16 @@ export function AppsTab() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TabIntro title="Apps" count={apps ? `${apps.length} open` : null}>
+      <TabIntro
+        title="Apps"
+        count={
+          apps ? (
+            <>
+              <RollingNumber value={apps.length} /> open
+            </>
+          ) : null
+        }
+      >
         Apps that are open now. Quit closes an App the normal way, so it can ask you to save first.
       </TabIntro>
       <div className="shrink-0 px-4 pb-3">
@@ -164,7 +177,7 @@ export function AppsTab() {
                 key={app.pid}
                 app={app}
                 cursorProps={cursor.rowProps(app.pid)}
-                leaving={rowExit.isLeaving(app.pid)}
+                exit={rowExit.phaseOf(app.pid)}
                 pending={pending.has(app.pid) || bulk.running.has(app.pid)}
                 selected={selected.has(app.pid)}
                 onToggle={() => toggle(app.pid)}
@@ -206,7 +219,7 @@ export function AppsTab() {
 interface AppRowProps {
   app: RunningApp;
   cursorProps: RowCursorProps;
-  leaving: boolean;
+  exit: ExitPhase | null;
   pending: boolean;
   selected: boolean;
   onToggle: () => void;
@@ -217,7 +230,7 @@ interface AppRowProps {
 function AppRow({
   app,
   cursorProps,
-  leaving,
+  exit,
   pending,
   selected,
   onToggle,
@@ -225,7 +238,7 @@ function AppRow({
   onForceQuit,
 }: AppRowProps) {
   return (
-    <Row cursorProps={cursorProps} selected={selected} leaving={leaving}>
+    <Row cursorProps={cursorProps} selected={selected} exit={exit}>
       <RowCheckbox name={app.name} checked={selected} selectable onToggle={onToggle} />
       <AppIcon app={app} />
       <RowText name={app.name}>
@@ -240,6 +253,7 @@ function AppRow({
           busyLabel: "Quitting…",
           accessibleName: `Quit ${app.name}`,
           busy: pending,
+          exit,
           onClick: onQuit,
         }}
         more={[
