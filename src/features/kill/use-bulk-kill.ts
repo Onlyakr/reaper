@@ -5,6 +5,7 @@ import { PROCESS, countOf, nameList } from "@/features/bulk/summarize-outcomes";
 import { uniqueByPid, useBulkEnd } from "@/features/bulk/use-bulk-end";
 import { useSelection } from "@/features/bulk/use-selection";
 import { sigkillAfter, useGracePeriod } from "@/features/settings/use-grace-period";
+import { hasEnded } from "@/features/list/use-row-exit";
 import { killProcess, type Access } from "@/lib/commands";
 
 export interface KillableRow {
@@ -17,7 +18,11 @@ export interface KillableRow {
  * Selection and bulk Kill for the Ports and Processes tabs. Only Own Processes can be selected:
  * a Foreign one needs its own admin dialog (ADR 0002) and a Protected one is never ended.
  */
-export function useBulkKill(rows: readonly KillableRow[], onSettled: () => void) {
+export function useBulkKill(
+  rows: readonly KillableRow[],
+  onSettled: () => unknown,
+  onEnded: (pid: number) => void,
+) {
   const selectable = useMemo(
     () => rows.filter((row) => canSelectForKill(row)).map((row) => row.pid),
     [rows],
@@ -46,7 +51,10 @@ export function useBulkKill(rows: readonly KillableRow[], onSettled: () => void)
           noun: PROCESS,
           targets,
           end: (target) => killProcess(target.pid, false),
-          onDone: onSettled,
+          onEach: (target, outcome) => {
+            if (hasEnded(outcome)) onEnded(target.pid);
+          },
+          onDone: () => void onSettled(),
         });
       },
     });

@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { hasEnded } from "@/features/list/use-row-exit";
 import { killProcess, type Access } from "@/lib/commands";
 import { toastOutcome } from "@/lib/toast-outcome";
 import type { KillRequest } from "./kill-confirm";
@@ -13,8 +14,11 @@ export function killRequestFor(row: {
   return { pid: row.pid, name: row.name, user: row.user, elevate: row.access === "foreign" };
 }
 
-/** The confirm, Kill and toast flow shared by the Ports and Processes tabs. */
-export function useKill(onSettled: () => void) {
+/**
+ * The confirm, Kill and outcome flow shared by the Ports and Processes tabs. `onEnded` plays the
+ * row's exit; any other outcome toasts and refreshes.
+ */
+export function useKill(onSettled: () => unknown, onEnded: (pid: number) => void) {
   const [confirming, setConfirming] = useState<KillRequest | null>(null);
   const [killing, setKilling] = useState<ReadonlySet<number>>(new Set());
 
@@ -31,10 +35,11 @@ export function useKill(onSettled: () => void) {
             next.delete(pid);
             return next;
           });
-          onSettled();
+          if (hasEnded(outcome)) onEnded(pid);
+          else void onSettled();
         });
     },
-    [onSettled],
+    [onSettled, onEnded],
   );
 
   const cancel = useCallback(() => setConfirming(null), []);

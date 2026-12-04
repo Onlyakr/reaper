@@ -133,6 +133,30 @@
   --radius-xl: 12px;
 }
 
+/* A row that ends fades and collapses (DESIGN.md Motion). Reduce Motion skips it. */
+@theme {
+  --animate-row-exit: row-exit 150ms ease-out forwards;
+
+  @keyframes row-exit {
+    to {
+      opacity: 0;
+      height: 0;
+      border-bottom-width: 0;
+    }
+  }
+}
+
+/* Compact 26 px controls keep a 28 x 28 px hit area through an invisible spill. */
+@utility hit-area {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+  }
+}
+
 /* Materials: only the primitives in src/components/ui use these. */
 @utility chrome-plate {
   color: var(--fg);

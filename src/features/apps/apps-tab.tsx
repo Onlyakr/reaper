@@ -2,19 +2,29 @@ import { useMemo, useRef, useState } from "react";
 
 import { ConfirmDialog, type ConfirmRequest } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { BulkActionBar, RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { APP, countOf, nameList } from "@/features/bulk/summarize-outcomes";
 import { useBulkEnd, type BulkTarget } from "@/features/bulk/use-bulk-end";
 import { useSelection } from "@/features/bulk/use-selection";
 import { useTabKeys } from "@/features/keyboard/use-keyboard";
-import { ACTIVE_ROW, useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
+import { useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
+import { copyPid } from "@/features/list/copy";
+import { ListArea, ListError, ListMessage, Row, RowText, SkeletonRows } from "@/features/list/row";
+import { RowActions } from "@/features/list/row-actions";
+import { SearchField } from "@/features/list/search-field";
+import { StatusBar } from "@/features/list/status-bar";
+import { StatusChip } from "@/features/list/status-chip";
+import { TabIntro } from "@/features/list/tab-intro";
+import { hasEnded, useRowExit } from "@/features/list/use-row-exit";
 import { quitApp, type RunningApp } from "@/lib/commands";
 import { toastOutcome } from "@/lib/toast-outcome";
 
 import { filterApps } from "./filter-apps";
 import { useRunningApps } from "./use-running-apps";
+
+const FORCE_QUIT_RISK = "Closes it at once. Unsaved work is lost.";
+
+const pidOf = (app: RunningApp) => app.pid;
 
 export function AppsTab() {
   const { apps, error, showSkeleton, refresh, removeApp } = useRunningApps();
@@ -29,6 +39,8 @@ export function AppsTab() {
   const searchRef = useRef<HTMLInputElement>(null);
   const cursor = useRowCursor(visible.map((app) => app.pid));
   const activeApp = visible.find((app) => app.pid === cursor.active) ?? null;
+  const rowExit = useRowExit(pidOf);
+  const leave = (pid: number) => rowExit.exit(pid, visible, () => removeApp(pid));
 
   const end = (app: RunningApp, force: boolean) => {
     setPending((current) => new Set(current).add(app.pid));
@@ -36,7 +48,7 @@ export function AppsTab() {
       .catch((reason: unknown) => ({ kind: "failed" as const, reason: String(reason) }))
       .then((outcome) => {
         toastOutcome(force ? "Force Quit" : "Quit", app.name, app.pid, outcome);
-        if (outcome.kind === "ended") removeApp(app.pid);
+        if (hasEnded(outcome)) leave(app.pid);
       })
       .finally(() => {
         setPending((current) => {
@@ -55,7 +67,7 @@ export function AppsTab() {
       targets,
       end: (target) => quitApp(target.pid, force),
       onEach: (target, outcome) => {
-        if (outcome.kind === "ended") removeApp(target.pid);
+        if (hasEnded(outcome)) leave(target.pid);
       },
     });
   };
@@ -63,7 +75,7 @@ export function AppsTab() {
   const forceQuit = (app: RunningApp) =>
     setConfirm({
       title: `Force Quit ${app.name}?`,
-      description: "Unsaved changes will be lost.",
+      description: FORCE_QUIT_RISK,
       confirmLabel: "Force Quit",
       tone: "danger",
       onConfirm: () => end(app, true),
@@ -122,42 +134,37 @@ export function AppsTab() {
   });
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <Input
-        ref={searchRef}
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search Apps"
-        aria-label="Search Apps"
-        spellCheck={false}
-        autoComplete="off"
-      />
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-control border border-danger/30 bg-danger/10 px-3 py-2 text-body"
-        >
-          <span className="min-w-0 flex-1">Could not list Apps: {error}</span>
-          <Button size="sm" variant="outline" onClick={refresh}>
-            Retry
-          </Button>
-        </div>
-      )}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border">
-        {showSkeleton && <SkeletonRows />}
+    <div className="flex h-full min-h-0 flex-col">
+      <TabIntro title="Apps" count={apps ? `${apps.length} open` : null}>
+        Apps that are open now. Quit closes an App the normal way, so it can ask you to save first.
+      </TabIntro>
+      <div className="shrink-0 px-4 pb-3">
+        <SearchField
+          ref={searchRef}
+          value={query}
+          onChange={setQuery}
+          placeholder="Search Apps by name"
+          label="Search Apps"
+        />
+      </div>
+      {error && <ListError onRetry={refresh}>Could not list Apps: {error}</ListError>}
+      <ListArea>
+        {showSkeleton && <SkeletonRows label="Loading Apps" icon />}
         {apps && visible.length === 0 && (
-          <p className="px-4 py-3 text-body text-fg-muted">
-            {apps.length === 0 ? "No running Apps" : "No Apps match your search"}
-          </p>
+          <ListMessage>
+            {apps.length === 0
+              ? "No Apps are open. Open an App and it shows up here."
+              : `No App matches “${query.trim()}”. Esc clears the search.`}
+          </ListMessage>
         )}
         {visible.length > 0 && (
-          <ul aria-label="Running Apps" {...cursor.listProps}>
-            {visible.map((app) => (
+          <ul aria-label="Open Apps" {...cursor.listProps}>
+            {rowExit.render(visible).map((app) => (
               <AppRow
                 key={app.pid}
                 app={app}
                 cursorProps={cursor.rowProps(app.pid)}
+                leaving={rowExit.isLeaving(app.pid)}
                 pending={pending.has(app.pid) || bulk.running.has(app.pid)}
                 selected={selected.has(app.pid)}
                 onToggle={() => toggle(app.pid)}
@@ -167,7 +174,7 @@ export function AppsTab() {
             ))}
           </ul>
         )}
-      </div>
+      </ListArea>
       <BulkActionBar count={selected.size} busy={bulk.busy} onClear={clear}>
         <Button
           size="sm"
@@ -190,6 +197,7 @@ export function AppsTab() {
           {bulk.busy ? "Quitting…" : `Quit ${countOf(chosen.length, APP)}`}
         </Button>
       </BulkActionBar>
+      <StatusBar selected={selected.size} action="Quit" />
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </div>
   );
@@ -198,6 +206,7 @@ export function AppsTab() {
 interface AppRowProps {
   app: RunningApp;
   cursorProps: RowCursorProps;
+  leaving: boolean;
   pending: boolean;
   selected: boolean;
   onToggle: () => void;
@@ -208,6 +217,7 @@ interface AppRowProps {
 function AppRow({
   app,
   cursorProps,
+  leaving,
   pending,
   selected,
   onToggle,
@@ -215,54 +225,34 @@ function AppRow({
   onForceQuit,
 }: AppRowProps) {
   return (
-    <li
-      {...cursorProps}
-      className={`group flex h-13 items-center gap-3 border-b px-4 last:border-b-0 ${ACTIVE_ROW} ${selected ? "bg-hover" : ""}`}
-    >
+    <Row cursorProps={cursorProps} selected={selected} leaving={leaving}>
       <RowCheckbox name={app.name} checked={selected} selectable onToggle={onToggle} />
       <AppIcon app={app} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className={app.hidden ? "truncate text-fg-muted" : "truncate"}>{app.name}</span>
-          {app.active && (
-            <span
-              title="Frontmost App"
-              aria-label="Frontmost"
-              className="size-1.5 shrink-0 rounded-full bg-success"
-            />
-          )}
-          {app.hidden && <span className="shrink-0 text-caption text-fg-muted">Hidden</span>}
-        </div>
-        <div className="font-mono text-caption text-fg-muted">PID {app.pid}</div>
-      </div>
-      <div
-        className={
-          pending
-            ? "flex shrink-0 items-center gap-1"
-            : "flex shrink-0 items-center gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
-        }
-      >
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={pending}
-          onClick={onForceQuit}
-          aria-label={`Force Quit ${app.name}`}
-          className="text-danger hover:text-danger"
-        >
-          Force Quit
-        </Button>
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={pending}
-          onClick={onQuit}
-          aria-label={`Quit ${app.name}`}
-        >
-          {pending ? "Quitting…" : "Quit"}
-        </Button>
-      </div>
-    </li>
+      <RowText name={app.name}>
+        {app.active && <StatusChip tone="success">In front</StatusChip>}
+        {app.hidden && <StatusChip tone="neutral">Hidden</StatusChip>}
+        <span className="truncate">PID {app.pid}</span>
+      </RowText>
+      <RowActions
+        target={app.name}
+        main={{
+          label: "Quit",
+          busyLabel: "Quitting…",
+          accessibleName: `Quit ${app.name}`,
+          busy: pending,
+          onClick: onQuit,
+        }}
+        more={[
+          {
+            label: "Force Quit",
+            risk: FORCE_QUIT_RISK,
+            keys: "alt+mod+backspace",
+            onSelect: onForceQuit,
+          },
+          copyPid(app.pid),
+        ]}
+      />
+    </Row>
   );
 }
 
@@ -277,21 +267,5 @@ function AppIcon({ app }: { app: RunningApp }) {
     >
       {app.name.charAt(0).toLocaleUpperCase()}
     </span>
-  );
-}
-
-function SkeletonRows() {
-  return (
-    <div aria-busy aria-label="Loading Apps">
-      {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="flex h-13 items-center gap-3 border-b px-4 last:border-b-0">
-          <Skeleton className="size-7.5 rounded-control" />
-          <div className="flex flex-1 flex-col gap-1">
-            <Skeleton className="h-3 w-1/3" />
-            <Skeleton className="h-2.5 w-16" />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
