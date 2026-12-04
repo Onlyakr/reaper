@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { TAB_STORY } from "@/features/list/tab-copy";
 import { SettingRow } from "@/features/settings/settings-view";
 import { markWindowMode } from "@/features/settings/window-mode";
-import { setLaunchAtLogin, setMenuBarOnly, type Settings } from "@/lib/commands";
+import { setLaunchAtLogin, setMenuBarOnly, setSoundEffects, type Settings } from "@/lib/commands";
 
 import { TAB_GUIDE } from "./tabs";
 
@@ -136,7 +136,20 @@ export function Welcome({
                   }
                 />
               </SettingRow>
-              {/* The Sound effects switch joins this list with #44. */}
+              <SettingRow
+                label="Sound effects"
+                hint={
+                  <p className="text-caption text-fg-muted">
+                    Short sounds when something ends or fails.
+                  </p>
+                }
+              >
+                <Switch
+                  aria-label="Sound effects"
+                  checked={settings.soundEffects}
+                  onCheckedChange={(checked) => apply(setSoundEffects(checked))}
+                />
+              </SettingRow>
             </div>
             <p className="rounded-panel border border-dashed px-3 py-2.5 text-center text-fg-muted">
               Press <ShortcutKeys keys={openKeys} /> any time to open Reaper.

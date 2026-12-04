@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   AppsIcon,
@@ -24,6 +24,7 @@ import { useSettingsOpen } from "@/features/settings/use-settings-open";
 import { useShortcutFailure } from "@/features/settings/use-shortcut-failure";
 import { TabKeysContext, createTabKeysSlot, useKeyboard } from "@/features/keyboard/use-keyboard";
 import { hideWindow } from "@/lib/commands";
+import { syncSoundEffects } from "@/lib/sound";
 
 const TABS = [
   { value: "apps", label: "Apps", icon: AppsIcon },
@@ -43,6 +44,8 @@ export function App() {
   const [tabKeys] = useState(createTabKeysSlot);
   const help = useHelp();
   const covered = settingsOpen || help.welcomeOpen;
+  const soundEffects = help.settings?.soundEffects ?? false;
+  useEffect(() => syncSoundEffects(soundEffects), [soundEffects]);
   useKeyboard({
     slot: tabKeys,
     enabled: !covered,

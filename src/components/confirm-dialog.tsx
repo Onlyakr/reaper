@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   AlertDialog,
@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { playSound } from "@/lib/sound";
 
 export interface ConfirmRequest {
   title: string;
@@ -34,6 +35,11 @@ export function ConfirmDialog({
   const [shown, setShown] = useState(request);
   if (request !== null && request !== shown) setShown(request);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const open = request !== null;
+
+  useEffect(() => {
+    if (open) playSound("popover");
+  }, [open]);
 
   const confirm = () => {
     onClose();
@@ -42,7 +48,7 @@ export function ConfirmDialog({
 
   return (
     <AlertDialog
-      open={request !== null}
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

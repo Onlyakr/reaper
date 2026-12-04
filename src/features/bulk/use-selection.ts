@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 
+import { playSound } from "@/lib/sound";
+
 /**
  * Rows the user checked, by PID. Only PIDs still in `selectable` count, so a row that ends,
  * leaves the list or stops being selectable drops out of the selection on its own.
@@ -13,6 +15,7 @@ export function useSelection(selectable: readonly number[]) {
   );
 
   const toggle = useCallback((pid: number) => {
+    playSound("check");
     setPicked((current) => {
       const next = new Set(current);
       if (next.has(pid)) next.delete(pid);

@@ -12,8 +12,10 @@ import {
   setMenuBarOnly,
   setShortcut,
   setShortcutRecording,
+  setSoundEffects,
   type Settings,
 } from "@/lib/commands";
+import { syncSoundEffects } from "@/lib/sound";
 
 import { captureShortcut } from "./shortcut-keys";
 import { markWindowMode } from "./window-mode";
@@ -163,6 +165,28 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 void apply(
                   setMenuBarOnly(checked).then((next) => {
                     markWindowMode(next.menuBarOnly);
+                    return next;
+                  }),
+                )
+              }
+            />
+          </SettingRow>
+          <SettingRow
+            label="Sound effects"
+            hint={
+              <p className="text-caption text-fg-muted">
+                Short sounds when something ends or fails.
+              </p>
+            }
+          >
+            <Switch
+              aria-label="Sound effects"
+              checked={settings?.soundEffects ?? false}
+              disabled={settings === null}
+              onCheckedChange={(checked) =>
+                void apply(
+                  setSoundEffects(checked).then((next) => {
+                    syncSoundEffects(next.soundEffects);
                     return next;
                   }),
                 )

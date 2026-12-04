@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { hasEnded } from "@/features/list/use-row-exit";
 import { killProcess, type Access } from "@/lib/commands";
+import { playOutcomeSound, playSound } from "@/lib/sound";
 import { toastOutcome } from "@/lib/toast-outcome";
 import type { KillRequest } from "./kill-confirm";
 
@@ -26,10 +27,12 @@ export function useKill(onSettled: () => unknown, onEnded: (pid: number) => void
     ({ pid, name, elevate }: KillRequest) => {
       setConfirming(null);
       setKilling((current) => new Set(current).add(pid));
+      if (elevate) playSound("nudge");
       void killProcess(pid, elevate)
         .catch((error: unknown) => ({ kind: "failed" as const, reason: String(error) }))
         .then((outcome) => {
           toastOutcome("Kill", name, pid, outcome);
+          playOutcomeSound(outcome);
           setKilling((current) => {
             const next = new Set(current);
             next.delete(pid);

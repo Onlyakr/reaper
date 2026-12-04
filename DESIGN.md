@@ -111,6 +111,21 @@ shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, Aler
 
 Short and functional, 100 to 150 ms ease-out. A row that ends fades and collapses in 150 ms; tab content cross-fades in 120 ms; floating surfaces fade and scale from 0.98. Rows highlight instantly. No motion on keyboard selection. Respect Reduce Motion.
 
+## Sound
+
+Off by default; the "Sound effects" switch in Settings and on Welcome step 2 turns it on. Short procedural Web Audio recipes from React Bits Sound Lab (no audio files, no network), at a quiet volume, all through one `playSound(name)` that does nothing while the switch is off or the window is hidden.
+
+| Moment                                   | Sound   |
+| ---------------------------------------- | ------- |
+| A Quit or Kill ended                     | Dusk    |
+| A Quit or Kill failed or was refused     | Shrug   |
+| A confirm opens                          | Popover |
+| A row checkbox toggles                   | Check   |
+| A bulk run is done (one sound, not each) | Settle  |
+| Right before the admin password dialog   | Nudge   |
+
+No sound on tab switch, hover, keyboard moves or number changes. Sounds are not motion, so Reduce Motion leaves them on.
+
 ## Copy
 
 Use the verbs in CONTEXT.md: Quit for Apps, Kill for Processes. Sentence case, no exclamation marks, plain words a non-developer understands; a technical word (port, PID, SIGKILL) gets a plain explanation next to it the first time it appears on a screen. Errors say what happened and what to do: "Could not kill node (PID 4821): permission denied. Try Kill as admin." UI language is English.

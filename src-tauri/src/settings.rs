@@ -26,6 +26,8 @@ pub struct Settings {
     pub menu_bar_only: bool,
     /// The first-run Welcome was finished, so it does not show again on launch.
     pub welcome_done: bool,
+    /// Short UI sounds; off by default (DESIGN.md Sound).
+    pub sound_effects: bool,
 }
 
 impl Default for Settings {
@@ -35,6 +37,7 @@ impl Default for Settings {
             grace_period_secs: DEFAULT_GRACE_PERIOD_SECS,
             menu_bar_only: false,
             welcome_done: false,
+            sound_effects: false,
         }
     }
 }
@@ -140,6 +143,7 @@ pub struct SettingsView {
     pub grace_period_secs: u8,
     pub menu_bar_only: bool,
     pub welcome_done: bool,
+    pub sound_effects: bool,
 }
 
 fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
@@ -154,6 +158,7 @@ fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
         grace_period_secs: saved.grace_period_secs,
         menu_bar_only: saved.menu_bar_only,
         welcome_done: saved.welcome_done,
+        sound_effects: saved.sound_effects,
     }
 }
 
@@ -226,6 +231,16 @@ pub fn set_welcome_done(
     Ok(view(&app, &store))
 }
 
+#[tauri::command]
+pub fn set_sound_effects(
+    app: AppHandle,
+    store: State<'_, SettingsStore>,
+    enabled: bool,
+) -> Result<SettingsView, SettingsError> {
+    store.update(|settings| settings.sound_effects = enabled)?;
+    Ok(view(&app, &store))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,6 +259,7 @@ mod tests {
         assert_eq!(settings.grace_period(), Duration::from_secs(3));
         assert!(!settings.menu_bar_only);
         assert!(!settings.welcome_done);
+        assert!(!settings.sound_effects);
     }
 
     #[test]
@@ -257,6 +273,12 @@ mod tests {
         assert!(Settings::from_json(r#"{"menuBarOnly":true}"#).menu_bar_only);
         let older = Settings::from_json(r#"{"shortcut":"control+alt+KeyR","gracePeriodSecs":7}"#);
         assert!(!older.menu_bar_only);
+    }
+
+    #[test]
+    fn sound_effects_stay_off_for_older_files() {
+        assert!(Settings::from_json(r#"{"soundEffects":true}"#).sound_effects);
+        assert!(!Settings::from_json(r#"{"welcomeDone":true}"#).sound_effects);
     }
 
     #[test]
@@ -299,6 +321,7 @@ mod tests {
                 settings.grace_period_secs = 9;
                 settings.menu_bar_only = true;
                 settings.welcome_done = true;
+                settings.sound_effects = true;
             })
             .unwrap();
 
@@ -306,6 +329,7 @@ mod tests {
         assert_eq!(reloaded.get().grace_period_secs, 9);
         assert!(reloaded.get().menu_bar_only);
         assert!(reloaded.get().welcome_done);
+        assert!(reloaded.get().sound_effects);
         assert!(!path.with_extension("json.partial").exists());
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }

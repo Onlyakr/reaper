@@ -129,6 +129,8 @@ export interface Settings {
   menuBarOnly: boolean;
   /** The first-run Welcome was finished. */
   welcomeDone: boolean;
+  /** Short UI sounds, off by default. */
+  soundEffects: boolean;
 }
 
 export function getSettings(): Promise<Settings> {
@@ -156,6 +158,10 @@ export function setMenuBarOnly(enabled: boolean): Promise<Settings> {
 /** Remembers that the Welcome was finished, so it shows only on first launch. */
 export function setWelcomeDone(done: boolean): Promise<Settings> {
   return invoke<Settings>("set_welcome_done", { done });
+}
+
+export function setSoundEffects(enabled: boolean): Promise<Settings> {
+  return invoke<Settings>("set_sound_effects", { enabled });
 }
 
 /** Fired when the tray menu's "Settings…" is chosen. */
