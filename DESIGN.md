@@ -2,14 +2,12 @@
 
 ## Mood
 
-A calm, dark desktop tool that anyone can use on first sight. Think Activity Monitor's clarity, Raycast's speed, and a chrome-black finish. The UI is monochrome; colour is for meaning only. The one loud colour is red, and it means "this ends something".
+A calm, dark desktop tool that anyone can use on first sight. Clear at a glance, fast from the keyboard, with a chrome-black finish. The UI is monochrome; colour is for meaning only. The one loud colour is red, and it means "this ends something".
 
 Two rules sit above everything else:
 
 1. **Say what things are.** Every screen says what it is for in one plain sentence, every action is a visible labelled button, and every status is a word, not only a colour. Nothing important hides behind hover.
 2. **Accessible by default.** Everything works with the keyboard and VoiceOver, text meets WCAG AA contrast, and Reaper follows the macOS accessibility settings.
-
-Build with the `apple-design`, `emil-design-eng` and `shadcn` skills. Add motion with `animate`.
 
 ## Window
 
@@ -17,7 +15,7 @@ ADR 0003 records why the window is opaque and normal by default.
 
 - **A normal window**, shown in the Dock and the app switcher. 480 × 640 default, min 420 × 520, resizable. Overlay title bar with the traffic lights inset in the 48 px header row; the header is the drag region.
 - **Opaque Ink.** The window paints a solid colour: Ink `#111113` in dark, porcelain `#fafafa` in light. No vibrancy, no transparency, no CSS blur.
-- **Menu bar icon** (the scythe, a template image) is always there: click opens or focuses the window; its menu has Open Reaper, Settings…, Quit Reaper.
+- **Menu bar icon** (the scythe, a template image) is always there: click opens or focuses the window; its menu has Open Reaper, Settings…, Check for Updates…, Quit Reaper. The app menu also has Check for Updates… after About Reaper.
 - **Menu bar only mode** is an opt-in setting ("Show Reaper in the menu bar only"): no Dock icon, and the window opens under the tray icon as a popover that hides on blur.
 - **⌥⌘K** opens Reaper and gives it keyboard focus in either mode; pressing it again hides it.
 - Opening the window always activates Reaper, so the next key press goes to Reaper, never to the App behind it.
@@ -135,13 +133,13 @@ shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, Aler
 
 ## Help and first run
 
-- **Welcome** (onboarding): shown once on first launch, two steps. Step 1: what Reaper is, one plain item per tab with a real-life sentence, how to open Reaper (the menu bar scythe, ⌥⌘K), and the safety promise as the one box. Step 2: Launch at login, Menu bar only, and a "try ⌥⌘K" hint. Done is remembered in Settings; Help can show it again.
+- **Welcome** (onboarding): shown once on first launch, two steps. Step 1: what Reaper is, one plain item per tab with a real-life sentence, how to open Reaper (the menu bar scythe, ⌥⌘K), and the safety promise as the one box. Step 2: Open at login, Menu bar only, Sound effects, Check for updates automatically, and a "try ⌥⌘K" hint. Done is remembered in Settings; Help can show it again.
 - **Help** (`?` button, or `?` / ⌘/ key): a sheet built for scanning: three short titled sections (Tabs, Status words with every chip, Keyboard) separated by space. The shortcut table is a plain two-column list of keycaps and a few words each, with no boxes.
 
 ## Accessibility
 
 - **Keyboard**: every action works without a mouse; a visible 2 px focus ring; focus order follows the layout; dialogs trap focus and return it. Rows take real focus (one row in the Tab order, `↑` `↓` move it), so VoiceOver reads each row; when a row or its button goes away, focus moves to the next row, never to nowhere.
-- **VoiceOver**: every control has an accessible name that includes its target ("Quit Discord", "Kill node, PID 4821"); lists are lists; tabs are tabs; status chips are read as text; a row reads its facts in screen order and a Protected row adds its reason as a description; outcomes are announced through one polite live region (`announce()`), toasts through Sonner's.
+- **VoiceOver**: every control has an accessible name that includes its target ("Quit Notes", "Kill node, PID 4821"); lists are lists; tabs are tabs; status chips are read as text; a row reads its facts in screen order and a Protected row adds its reason as a description; outcomes are announced through one polite live region (`announce()`), toasts through Sonner's.
 - **macOS settings**: Reduce Motion turns motion off; Increase Contrast strengthens hairlines, text tiers and material edges; Reduce Transparency changes nothing because the window is already opaque.
 - **Text size**: Settings offers Default and Large (body 14 px or 16 px, every type size scales with it; rows, controls and spacing keep their size). Every screen must fit 420 px wide at Large. When a row runs short of room, its secondary line gives way in this order: the address or user goes first, then "Needs admin password" reads "Admin"; the PID always shows whole and only the name gets an ellipsis. In a narrow list (about 460 px at Default, 520 px at Large) "Kill as admin…" reads "Kill…" (its tooltip and VoiceOver name keep "Kill as admin") and the Processes sort becomes one button with a menu, so the search keeps room to type. Set as `data-text-size` on the root, which redefines the type tokens.
 - **Hit areas**: at least 28 × 28 px for every control, even compact ones. The root stays at 16 px, so 1 rem is 16 px and the spacing grid is exact.
@@ -170,7 +168,7 @@ One key handler, one key-to-command map (`src/features/keyboard/keymap.ts`, with
 
 Return on a row never ends anything by itself: one stray Return only opens the menu. In a confirm, focus starts on Cancel and Return presses the focused button.
 
-**Commands (⌘K)**: a dialog surface near the top of the window with one search field and results grouped by space under small headings: Apps, Listening Ports, Processes, Commands (Settings, Help, Refresh, Text size, Sound effects, Menu bar only, Show welcome). Ranking: exact port, exact PID, name prefix, name contains, then a port or PID that contains the query; a group with a better best match moves up, so `3000` shows the Process on port 3000 first. Return runs the result's main action through the same paths as the row (Force Quit, Kill and Kill as admin confirm first); `⌘.` lists its other actions, Esc steps back. The selected result has the row hover fill; a footer line says what Return, `⌘.` and Esc do. A combobox over a listbox for VoiceOver; focus returns to where it was.
+**Commands (⌘K)**: a dialog surface near the top of the window with one search field and results grouped by space under small headings: Apps, Listening Ports, Processes, Commands (Settings, Help, Refresh, Text size, Sound effects, Menu bar only, Check for Updates…, Show welcome). Ranking: exact port, exact PID, name prefix, name contains, then a port or PID that contains the query; a group with a better best match moves up, so `3000` shows the Process on port 3000 first. Return runs the result's main action through the same paths as the row (Force Quit, Kill and Kill as admin confirm first); `⌘.` lists its other actions, Esc steps back. The selected result has the row hover fill; a footer line says what Return, `⌘.` and Esc do. A combobox over a listbox for VoiceOver; focus returns to where it was.
 
 ## Motion
 
@@ -186,7 +184,7 @@ Short and functional, 100 to 150 ms ease-out. Rows highlight instantly. No motio
 
 ## Sound
 
-Off by default; the "Sound effects" switch in Settings and on Welcome step 2 turns it on. Short procedural Web Audio recipes from React Bits Sound Lab (no audio files, no network), at a quiet volume, all through one `playSound(name)` that does nothing while the switch is off or the window is hidden.
+Off by default; the "Sound effects" switch in Settings and on Welcome step 2 turns it on. Short procedural Web Audio recipes from React Bits (no audio files, no network), at a quiet volume, all through one `playSound(name)` that does nothing while the switch is off or the window is hidden.
 
 | Moment                                   | Sound   |
 | ---------------------------------------- | ------- |

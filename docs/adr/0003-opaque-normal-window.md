@@ -4,7 +4,7 @@ Date: 2026-12-04. Status: accepted.
 
 ## Context
 
-v3 (#12) made Reaper a menu bar popover only: no Dock icon, hidden at launch, translucent sidebar material. When the owner first used it, they could not find the app, found the 420 × 560 popover too small, and could not tell what the controls do. The translucent material also changes contrast with the wallpaper, and it was never checked by eye. The owner compared an opaque Ink window (in the style of Videorc's design) with the translucent one and chose the opaque one.
+v3 (#12) made Reaper a menu bar popover only: no Dock icon, hidden at launch, translucent sidebar material. When the owner first used it, they could not find the app, found the 420 × 560 popover too small, and could not tell what the controls do. The translucent material also changes contrast with the wallpaper, and it was never checked by eye. The owner compared an opaque Ink window mockup with the translucent one and chose the opaque one.
 
 ## Decision
 
