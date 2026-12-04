@@ -71,10 +71,8 @@ impl ProcessSampler {
             .into_iter()
             .map(|sample| {
                 // The kernel's answer wins; sysinfo's fields cover a Process that ended in between.
-                let target = killer::target_of(sample.pid).unwrap_or_else(|| KillTarget {
-                    pid: sample.pid,
-                    name: sample.name.clone(),
-                    uid: sample.uid,
+                let target = killer::target_of(sample.pid).unwrap_or_else(|| {
+                    KillTarget::new(sample.pid, sample.name.clone(), sample.uid)
                 });
                 let user = target
                     .uid
@@ -241,11 +239,7 @@ mod tests {
     fn classifies_with_the_kill_policy() {
         let own = classify(
             sample(4821, "node", 1.0, 1),
-            &KillTarget {
-                pid: 4821,
-                name: "node".into(),
-                uid: Some(501),
-            },
+            &KillTarget::new(4821, "node", Some(501)),
             Some("me".into()),
             501,
             4242,
@@ -255,11 +249,7 @@ mod tests {
 
         let launchd = classify(
             sample(1, "launchd", 0.0, 1),
-            &KillTarget {
-                pid: 1,
-                name: "launchd".into(),
-                uid: Some(0),
-            },
+            &KillTarget::new(1, "launchd", Some(0)),
             Some("root".into()),
             501,
             4242,

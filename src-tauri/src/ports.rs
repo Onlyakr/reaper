@@ -56,11 +56,8 @@ pub fn list_listening_ports() -> Result<Vec<ClassifiedPort>, PortsError> {
         .into_iter()
         .map(|port| {
             // The kernel's answer wins; lsof's fields cover a Process that ended in between.
-            let target = killer::target_of(port.pid).unwrap_or_else(|| KillTarget {
-                pid: port.pid,
-                name: port.process_name.clone(),
-                uid: port.uid,
-            });
+            let target = killer::target_of(port.pid)
+                .unwrap_or_else(|| KillTarget::new(port.pid, port.process_name.clone(), port.uid));
             classify(port, &target, current_uid, own_pid)
         })
         .collect())
@@ -233,11 +230,7 @@ mod tests {
     #[test]
     fn classified_port_serializes_flat_for_the_ui() {
         let listener = port(3000, "127.0.0.1", 4821, "node");
-        let target = KillTarget {
-            pid: 4821,
-            name: "node".into(),
-            uid: Some(501),
-        };
+        let target = KillTarget::new(4821, "node", Some(501));
         let json = serde_json::to_value(classify(listener, &target, 501, 1)).unwrap();
         assert_eq!(json["port"], 3000);
         assert_eq!(json["processName"], "node");
@@ -247,19 +240,11 @@ mod tests {
 
     #[test]
     fn classifies_foreign_and_protected_ports() {
-        let foreign = KillTarget {
-            pid: 88,
-            name: "postgres".into(),
-            uid: Some(0),
-        };
+        let foreign = KillTarget::new(88, "postgres", Some(0));
         let classified = classify(port(5432, "*", 88, "postgres"), &foreign, 501, 1);
         assert_eq!(classified.access, Access::Foreign);
 
-        let protected = KillTarget {
-            pid: 300,
-            name: "launchd".into(),
-            uid: Some(501),
-        };
+        let protected = KillTarget::new(300, "launchd", Some(501));
         let classified = classify(port(7000, "*", 300, "launchd"), &protected, 501, 1);
         assert_eq!(classified.access, Access::Protected);
         assert!(classified.protected_reason.is_some());

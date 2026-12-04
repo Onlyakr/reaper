@@ -2,15 +2,15 @@
 
 ## Stack
 
-| Layer     | Choice                                                                                                                                                                       |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shell     | Tauri 2 (stable 2.x; Tauri 3 is alpha, do not upgrade yet). macOS 13+ on Apple Silicon                                                                                       |
-| UI        | React 19, TypeScript strict, Vite through Vite+ (`vp`), Tailwind v4, shadcn/ui on Base UI. Light and dark follow the system                                                  |
-| Tooling   | Vite+ (`vp`) on pnpm for the UI: `vp check` (format, lint, typecheck), `vp test` (Vitest). `cargo fmt`, `cargo clippy`, `cargo test` for Rust. Node 26 (`.node-version`)     |
-| Core      | Rust (edition 2024). AppKit through `objc2-app-kit` for Apps. `sysinfo` for Processes. `libc` for signals. `lsof` (ships with macOS) for Listening Ports. `thiserror` errors |
-| Elevation | `/usr/bin/osascript` running `do shell script "kill -TERM <pid>" with administrator privileges` (ADR 0002)                                                                   |
-| Build     | `tauri build` to `Reaper.app`, ad-hoc signed, installed to `/Applications` by hand. GitHub Releases for tagged versions                                                      |
-| CI        | GitHub Actions on `macos-15`: UI checks and tests, Rust fmt, clippy and tests, then a debug `tauri build`                                                                    |
+| Layer     | Choice                                                                                                                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shell     | Tauri 2 (stable 2.x; Tauri 3 is alpha, do not upgrade yet). macOS 13+ on Apple Silicon                                                                                                       |
+| UI        | React 19, TypeScript strict, Vite through Vite+ (`vp`), Tailwind v4, shadcn/ui on Base UI. Light and dark follow the system                                                                  |
+| Tooling   | Vite+ (`vp`) on pnpm for the UI: `vp check` (format, lint, typecheck), `vp test` (Vitest). `cargo fmt`, `cargo clippy`, `cargo test` for Rust. Node 26 (`.node-version`)                     |
+| Core      | Rust (edition 2024). AppKit through `objc2-app-kit` for Apps. `sysinfo` for Processes. `libc` for signals. `lsof` (ships with macOS) for Listening Ports. `thiserror` errors                 |
+| Elevation | `/usr/bin/osascript` running `do shell script "kill -TERM <pid>" with prompt "..." with administrator privileges` (ADR 0002)                                                                 |
+| Build     | `tauri build` to `Reaper.app`, ad-hoc signed, installed to `/Applications` by hand. GitHub Releases for tagged versions                                                                      |
+| CI        | GitHub Actions on `macos-15`, read-only token, actions pinned by SHA: UI checks and tests, Rust fmt, clippy and tests, `vp pm audit --production`, `cargo audit`, then a debug `tauri build` |
 
 Add packages with `vp add` and crates with `cargo add`. Every new dependency needs a reason in the pull request.
 
@@ -29,8 +29,8 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 ```
 
 - The UI only renders and calls commands. Every system call lives in Rust.
-- Tauri capabilities grant the UI the core window and event permissions plus our own commands. No `shell`, `fs` or `process` plugin permission reaches the UI.
-- A strict CSP with no remote origins; the app loads nothing from the network.
+- Tauri capabilities grant the UI only what it calls: event listen and unlisten (events and `onFocusChanged`), and start dragging plus double-click zoom for the drag region. Our own commands need no permission entry. No `shell`, `fs` or `process` plugin permission reaches the UI.
+- A strict CSP with no remote origins (`object-src`, `base-uri`, `form-action` and `frame-src` are `'none'`); the app loads nothing from the network.
 
 ## Commands and events
 
@@ -58,9 +58,10 @@ Add packages with `vp add` and crates with `cargo add`. Every new dependency nee
 - `popover`: Menu bar only mode, opt-in (ADR 0003). Reaper runs with the accessory activation policy (no Dock icon). The window opens under the tray icon, clamped to the screen, and hides on blur, except while the Elevation admin dialog is open so the Kill's outcome stays in view. In the default mode the window is a normal window and the tray icon opens or focuses it.
 - `shortcut`: the global shortcut (default ⌥⌘K) through `tauri-plugin-global-shortcut`, registered from Rust; the UI gets no plugin permission. A press shows and focuses the window, or hides it when it is in front. A failed registration is logged, kept for `shortcut_status` and emitted as `shortcut-failed`.
 - `settings`: `settings.json` in the app config dir (`~/Library/Application Support/dev.onlyakr.reaper/`), read and written by Rust with `serde_json`: shortcut, Grace Period and Menu bar only (`set_menu_bar_only` switches the window mode at once, no restart). Bad values fall back one by one to the defaults; writes go to a temporary file, then rename. Launch at login is not stored: `tauri-plugin-autostart` with a LaunchAgent plist in `~/Library/LaunchAgents` is the truth, and the UI gets none of its permissions.
-- `elevation`: builds the osascript argv from an integer PID. One privileged shell sends SIGTERM, then SIGKILL after the Grace Period, and prints a marker saying which ended it, so each Kill shows one dialog.
+- `elevation`: builds the osascript argv from integers only (PID, expected uid, poll count). One privileged shell re-checks the owner and command name, sends SIGTERM, re-checks, then SIGKILL after the Grace Period, and prints a marker saying which ended it (or `reaper:changed`), so each Kill shows one dialog.
+- `killer`: the direct Kill records the Process start time at lookup and sends SIGKILL only if it still matches, so a PID reused during the Grace Period is never hit.
 
-Protected Processes: PID 0, PID 1, Reaper's own PID, and names `launchd`, `kernel_task`, `WindowServer`, `loginwindow`. Changing this list needs an ADR.
+Protected Processes: PID 0, PID 1, Reaper's own PID, Reaper's own child Processes and the helpers macOS holds Reaper responsible for (its WebKit Processes, ADR 0004), and names `launchd`, `kernel_task`, `WindowServer`, `loginwindow`. Changing this list needs an ADR.
 
 ## Repo layout
 

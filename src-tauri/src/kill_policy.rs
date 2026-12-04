@@ -2,7 +2,7 @@ use serde::Serialize;
 
 /// Names Reaper never ends, from the Protected Process list in docs/ARCHITECTURE.md.
 /// Changing this list needs an ADR.
-const PROTECTED_NAMES: [&str; 4] = ["launchd", "kernel_task", "WindowServer", "loginwindow"];
+pub const PROTECTED_NAMES: [&str; 4] = ["launchd", "kernel_task", "WindowServer", "loginwindow"];
 
 /// The Process a Kill is aimed at, as looked up in Rust (never as reported by the UI).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,6 +11,27 @@ pub struct KillTarget {
     pub name: String,
     /// `None` when the owner could not be read; treated as Foreign.
     pub uid: Option<u32>,
+    pub parent_pid: Option<u32>,
+    /// The Process macOS holds responsible for it. XPC helpers such as Reaper's own WebKit
+    /// Processes are started by launchd, so only this links them back to Reaper.
+    pub responsible_pid: Option<u32>,
+    /// Start time in microseconds since the epoch, to tell a reused PID apart. Only readable
+    /// for Own Processes.
+    pub started: Option<u64>,
+}
+
+impl KillTarget {
+    /// A Target whose parent, responsible Process and start time are not known.
+    pub fn new(pid: u32, name: impl Into<String>, uid: Option<u32>) -> Self {
+        Self {
+            pid,
+            name: name.into(),
+            uid,
+            parent_pid: None,
+            responsible_pid: None,
+            started: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +84,9 @@ fn protected_reason(target: &KillTarget, own_pid: u32) -> Option<String> {
         pid if pid == own_pid => return Some("Reaper does not end itself".into()),
         _ => {}
     }
+    if target.parent_pid == Some(own_pid) || target.responsible_pid == Some(own_pid) {
+        return Some("it is part of Reaper, which does not end itself".into());
+    }
     PROTECTED_NAMES
         .contains(&target.name.as_str())
         .then(|| format!("{} is a Protected Process macOS needs to run", target.name))
@@ -77,9 +101,9 @@ mod tests {
 
     fn target(pid: u32, name: &str, uid: Option<u32>) -> KillTarget {
         KillTarget {
-            pid,
-            name: name.into(),
-            uid,
+            parent_pid: Some(1),
+            responsible_pid: Some(pid),
+            ..KillTarget::new(pid, name, uid)
         }
     }
 
@@ -113,6 +137,32 @@ mod tests {
                 reason: "Reaper does not end itself".into()
             }
         );
+    }
+
+    #[test]
+    fn refuses_reapers_own_helpers_and_children() {
+        let webkit = KillTarget {
+            responsible_pid: Some(REAPER),
+            ..target(900, "com.apple.WebKit.WebContent", Some(ME))
+        };
+        let child = KillTarget {
+            parent_pid: Some(REAPER),
+            ..target(901, "sh", Some(ME))
+        };
+        for helper in [webkit, child] {
+            assert_eq!(
+                decide(&helper, ME, REAPER),
+                Decision::Refuse {
+                    reason: "it is part of Reaper, which does not end itself".into()
+                }
+            );
+        }
+        // Another App's WebKit helper is an ordinary Own Process.
+        let other = KillTarget {
+            responsible_pid: Some(828),
+            ..target(902, "com.apple.WebKit.WebContent", Some(ME))
+        };
+        assert_eq!(decide(&other, ME, REAPER), Decision::KillDirectly);
     }
 
     #[test]
