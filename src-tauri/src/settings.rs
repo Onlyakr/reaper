@@ -90,6 +90,11 @@ pub enum SettingsError {
     Save(#[from] io::Error),
     #[error("could not change launch at login: {0}")]
     LaunchAtLogin(String),
+    #[error(
+        "macOS is running Reaper from a temporary copy (App Translocation). \
+         Move Reaper to /Applications, open it from there, then turn on launch at login"
+    )]
+    Translocated,
 }
 
 impl Serialize for SettingsError {
@@ -194,6 +199,10 @@ pub fn set_launch_at_login(
     store: State<'_, SettingsStore>,
     enabled: bool,
 ) -> Result<SettingsView, SettingsError> {
+    // A login item pointing into the randomized translocation folder breaks after a restart.
+    if enabled && std::env::current_exe().is_ok_and(|exe| is_translocated(&exe)) {
+        return Err(SettingsError::Translocated);
+    }
     let autolaunch = app.autolaunch();
     let result = if enabled {
         autolaunch.enable()
@@ -202,6 +211,13 @@ pub fn set_launch_at_login(
     };
     result.map_err(|error| SettingsError::LaunchAtLogin(error.to_string()))?;
     Ok(view(&app, &store))
+}
+
+/// Gatekeeper runs a quarantined App moved nowhere from a read-only copy under
+/// `.../AppTranslocation/<uuid>/d/`.
+fn is_translocated(exe: &Path) -> bool {
+    exe.components()
+        .any(|part| part.as_os_str() == "AppTranslocation")
 }
 
 #[tauri::command]
@@ -284,6 +300,19 @@ mod tests {
             std::env::temp_dir().join(format!("reaper-settings-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir.join(FILE_NAME)
+    }
+
+    #[test]
+    fn detects_app_translocation() {
+        assert!(is_translocated(Path::new(
+            "/private/var/folders/x1/abc/T/AppTranslocation/0F3A-11/d/Reaper.app/Contents/MacOS/reaper"
+        )));
+        assert!(!is_translocated(Path::new(
+            "/Applications/Reaper.app/Contents/MacOS/reaper"
+        )));
+        assert!(!is_translocated(Path::new(
+            "/Users/me/Downloads/AppTranslocation-notes/Reaper.app/Contents/MacOS/reaper"
+        )));
     }
 
     #[test]
