@@ -20,6 +20,7 @@ import type { ExitPhase } from "@/features/list/row-progress";
 import { TAB_INTRO } from "@/features/list/tab-copy";
 import { hasEnded, useRowExit } from "@/features/list/use-row-exit";
 import { quitApp, type RunningApp } from "@/lib/commands";
+import { playOutcomeSound } from "@/lib/sound";
 import { toastOutcome } from "@/lib/toast-outcome";
 
 import { filterApps } from "./filter-apps";
@@ -51,6 +52,7 @@ export function AppsTab() {
       .catch((reason: unknown) => ({ kind: "failed" as const, reason: String(reason) }))
       .then((outcome) => {
         toastOutcome(force ? "Force Quit" : "Quit", app.name, app.pid, outcome);
+        playOutcomeSound(outcome);
         if (hasEnded(outcome)) leave(app.pid);
       })
       .finally(() => {

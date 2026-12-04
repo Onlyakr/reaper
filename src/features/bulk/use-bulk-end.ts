@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import type { EndOutcome } from "@/lib/commands";
 import type { EndAction } from "@/lib/outcome-message";
+import { playBulkSound } from "@/lib/sound";
 
 import { summarizeOutcomes, type BulkResult, type Noun } from "./summarize-outcomes";
 import { toastSummary } from "./toast-summary";
@@ -45,6 +46,7 @@ export function useBulkEnd() {
       });
     }
     toastSummary(summarizeOutcomes(action, noun, results));
+    playBulkSound(results.map((result) => result.outcome));
     onDone?.();
   }, []);
 
