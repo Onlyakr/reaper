@@ -127,6 +127,8 @@ export interface Settings {
   gracePeriodSecs: number;
   /** No Dock icon; the window is a popover under the tray icon. */
   menuBarOnly: boolean;
+  /** The first-run Welcome was finished. */
+  welcomeDone: boolean;
 }
 
 export function getSettings(): Promise<Settings> {
@@ -149,6 +151,11 @@ export function setGracePeriod(secs: number): Promise<Settings> {
 /** Switches the window mode at once and saves it. */
 export function setMenuBarOnly(enabled: boolean): Promise<Settings> {
   return invoke<Settings>("set_menu_bar_only", { enabled });
+}
+
+/** Remembers that the Welcome was finished, so it shows only on first launch. */
+export function setWelcomeDone(done: boolean): Promise<Settings> {
+  return invoke<Settings>("set_welcome_done", { done });
 }
 
 /** Fired when the tray menu's "Settings…" is chosen. */

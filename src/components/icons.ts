@@ -4,6 +4,7 @@ export {
   Activity01Icon as ProcessesIcon,
   Alert02Icon as WarningIcon,
   ArrowLeft01Icon as BackIcon,
+  ArrowRight01Icon as NextIcon,
   Cancel01Icon as ClearIcon,
   Copy01Icon as CopyIcon,
   DashboardSquare01Icon as AppsIcon,

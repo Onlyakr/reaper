@@ -17,6 +17,7 @@ import { StatusBar } from "@/features/list/status-bar";
 import { StatusChip } from "@/features/list/status-chip";
 import { TabIntro } from "@/features/list/tab-intro";
 import type { ExitPhase } from "@/features/list/row-progress";
+import { TAB_INTRO } from "@/features/list/tab-copy";
 import { hasEnded, useRowExit } from "@/features/list/use-row-exit";
 import { quitApp, type RunningApp } from "@/lib/commands";
 import { toastOutcome } from "@/lib/toast-outcome";
@@ -149,7 +150,7 @@ export function AppsTab() {
           ) : null
         }
       >
-        Apps that are open now. Quit closes an App the normal way, so it can ask you to save first.
+        {TAB_INTRO.apps}
       </TabIntro>
       <div className="shrink-0 px-4 pb-3">
         <SearchField

@@ -65,6 +65,25 @@ describe("commandFor", () => {
     expect(commandFor(press("Backspace", { ...cmd, focus: "dialog" }))).toBeNull();
   });
 
+  test("? opens Help unless you are typing in a field", () => {
+    expect(commandFor(press("?", { shiftKey: true }))).toEqual({ kind: "help" });
+    expect(commandFor(press("?", { shiftKey: true, focus: "control" }))).toEqual({ kind: "help" });
+    expect(commandFor(press("?", { shiftKey: true, focus: "text" }))).toBeNull();
+    expect(commandFor(press("?", { ...cmd, shiftKey: true }))).toBeNull();
+  });
+
+  test("⌘/ opens Help from anywhere, even the search field", () => {
+    expect(commandFor(press("/", cmd))).toEqual({ kind: "help" });
+    expect(commandFor(press("/", { ...cmd, focus: "text" }))).toEqual({ kind: "help" });
+    expect(commandFor(press("/"))).toBeNull();
+    expect(commandFor(press("/", { ...cmd, altKey: true }))).toBeNull();
+  });
+
+  test("Help keys stay with an open dialog", () => {
+    expect(commandFor(press("?", { shiftKey: true, focus: "dialog" }))).toBeNull();
+    expect(commandFor(press("/", { ...cmd, focus: "dialog" }))).toBeNull();
+  });
+
   test("ignores Control and Shift chords", () => {
     expect(commandFor(press("r", { ...cmd, shiftKey: true }))).toBeNull();
     expect(commandFor(press("f", { ctrlKey: true }))).toBeNull();

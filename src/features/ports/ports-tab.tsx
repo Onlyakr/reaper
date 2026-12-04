@@ -16,6 +16,7 @@ import { SearchField } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { TabIntro } from "@/features/list/tab-intro";
 import type { ExitPhase } from "@/features/list/row-progress";
+import { TAB_INTRO } from "@/features/list/tab-copy";
 import { useRowExit } from "@/features/list/use-row-exit";
 import { searchPorts } from "./search";
 
@@ -90,8 +91,7 @@ export function PortsTab() {
           ) : null
         }
       >
-        Programs waiting for connections on a port, like a dev server on 3000. Kill ends the program
-        so the port is free again.
+        {TAB_INTRO.ports}
       </TabIntro>
       <div className="flex shrink-0 gap-2 px-4 pb-3">
         <SearchField

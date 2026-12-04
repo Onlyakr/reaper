@@ -29,7 +29,15 @@ function firstValue(value: number | readonly number[]): number {
   return typeof value === "number" ? value : (value[0] ?? 3);
 }
 
-function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function SettingRow({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="flex min-h-13 flex-col justify-center gap-1 px-4 py-2.5">
       <div className="flex items-center justify-between gap-3">
@@ -131,15 +139,15 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="divide-y divide-border rounded-panel border bg-raised">
-          <Row label="Open at login">
+          <SettingRow label="Open at login">
             <Switch
               aria-label="Open Reaper at login"
               checked={settings?.launchAtLogin ?? false}
               disabled={settings === null}
               onCheckedChange={(checked) => void apply(setLaunchAtLogin(checked))}
             />
-          </Row>
-          <Row
+          </SettingRow>
+          <SettingRow
             label="Show Reaper in the menu bar only"
             hint={
               <p className="text-caption text-fg-muted">
@@ -160,8 +168,8 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 )
               }
             />
-          </Row>
-          <Row
+          </SettingRow>
+          <SettingRow
             label="Shortcut"
             hint={
               shortcutProblem ? (
@@ -209,8 +217,8 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 </Button>
               )}
             </div>
-          </Row>
-          <Row
+          </SettingRow>
+          <SettingRow
             label="Grace Period"
             hint={
               <p className="text-caption text-fg-muted">
@@ -235,7 +243,7 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 {graceSecs} s
               </span>
             </div>
-          </Row>
+          </SettingRow>
         </div>
       </div>
     </div>
