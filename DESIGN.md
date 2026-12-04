@@ -68,6 +68,9 @@ Section titles are sentence case, never uppercase or letter-spaced.
 
 **Copy under a title**: one short sentence at most. Keep the sentences that say what a tab is for or what a risky action does; cut the rest.
 
+- **Shortcut chips**: one keycap per key, 4 px apart, 20 px tall, never wrapped across lines (`ShortcutKeys`).
+- **Tracking**: body and smaller text use the system font's own tracking; the screen title (18 px) is -0.01em and the Welcome title (22 px) -0.02em. Numbers (PIDs, ports, CPU, memory) are tabular.
+
 ## Tokens
 
 Defined once as CSS variables in Tailwind v4 `@theme`, with light values under `prefers-color-scheme: light`. Dark is the reference; light is the same structure with the light column.
