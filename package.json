@@ -9,7 +9,7 @@
     "build": "vp build",
     "test": "vp test --passWithNoTests",
     "tauri": "tauri",
-    "release": "tauri build --bundles app && rm -rf dist-release && mkdir -p dist-release && ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Reaper.app dist-release/Reaper.zip && cd dist-release && shasum -a 256 Reaper.zip > Reaper.zip.sha256",
+    "release": "tauri build --bundles app && sh scripts/package-release.sh",
     "ready": "vp check && vp test --passWithNoTests && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml",
     "prepare": "vp config --hooks --no-agent"
   },
