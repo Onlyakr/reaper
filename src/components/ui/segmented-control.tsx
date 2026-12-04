@@ -1,6 +1,6 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 /**
  * A macOS segmented control: one choice of a few, as a radio group. Tab enters it once, the arrow
