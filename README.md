@@ -8,9 +8,9 @@ Status: v1 in progress. See [docs/PLAN.md](docs/PLAN.md).
 
 Needs macOS 13+ on Apple Silicon.
 
-1. Download `Reaper.zip` from the latest [GitHub Release](https://github.com/Onlyakr/reaper/releases), or build it yourself with `vp run release` (writes `dist-release/Reaper.zip`).
-2. Unzip it and move `Reaper.app` to `/Applications`.
-3. Check the download (optional): `shasum -a 256 Reaper.zip` should match `Reaper.zip.sha256` on the Release page.
+1. Download `Reaper.dmg` from the latest [GitHub Release](https://github.com/Onlyakr/reaper/releases) (or `Reaper.zip`), or build both yourself with `vp run release` (writes `dist-release/`).
+2. Open the DMG and drag `Reaper` onto `Applications` (from the zip: unzip and move `Reaper.app` to `/Applications`).
+3. Check the download (optional): `shasum -a 256 Reaper.dmg` should match `Reaper.dmg.sha256` on the Release page.
 4. Reaper is ad-hoc signed and not notarized (no paid Apple Developer ID), so macOS blocks the first open:
    - **macOS 15 and later:** open `Reaper.app` once and close the warning, then go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**, and confirm with your password.
    - **macOS 13 and 14:** right-click `Reaper.app`, choose **Open**, then **Open** again.
