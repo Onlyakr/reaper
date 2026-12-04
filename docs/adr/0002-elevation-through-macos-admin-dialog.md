@@ -17,5 +17,7 @@ Option 2, one dialog per Kill of one Foreign Process. The script is built from a
 ## Consequences
 
 - The dialog names `osascript`, not Reaper. The UI says before it opens why the password is asked.
-- macOS may cache the authorization for a few minutes, so a second Kill may not prompt.
+- Expect a password prompt on every Kill as admin. Apple's TN2065 says a `do shell script` authorization is reused for about five minutes, but only within the same script, and Reaper starts a new `osascript` for each Kill. Not yet confirmed by hand on current macOS.
+- The dialog's prompt is fixed text plus the PID (`Reaper wants to end process PID <n>.`), so it says who asks without passing any name into the script.
+- The PID may be reused while the dialog waits for the password. The root script re-checks the owner (the uid Rust looked up) and the command name (not a Protected name) before each signal, using numbers and fixed text only, and stops with `reaper:changed` if either changed.
 - If Elevation becomes frequent, revisit option 3 in a new ADR.
