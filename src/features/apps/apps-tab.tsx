@@ -38,7 +38,7 @@ export function AppsTab() {
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const visible = apps ? filterApps(apps, query) : [];
   const pids = useMemo(() => (apps ?? []).map((app) => app.pid), [apps]);
-  const { selected, toggle, clear } = useSelection(pids);
+  const { selected, toggle, clear, selectAll } = useSelection(pids);
   const bulk = useBulkEnd();
   const chosen = (apps ?? []).filter((app) => selected.has(app.pid));
   const searchRef = useRef<HTMLInputElement>(null);
@@ -120,6 +120,7 @@ export function AppsTab() {
     toggleSelect: () => {
       if (activeApp) toggle(activeApp.pid);
     },
+    selectAll: () => selectAll(visible.filter((app) => !rowExit.phaseOf(app.pid)).map(pidOf)),
     end: () => {
       if (bulk.busy) return;
       if (chosen.length > 0) endAll(chosen, false);
@@ -247,6 +248,7 @@ function AppRow({
   return (
     <Row
       cursorProps={cursorProps}
+      pid={app.pid}
       label={rowLabel([
         app.name,
         app.active && "In front",
@@ -259,8 +261,8 @@ function AppRow({
       <RowCheckbox name={app.name} checked={selected} selectable onToggle={onToggle} />
       <AppIcon app={app} />
       <RowText name={app.name}>
-        {app.active && <StatusChip tone="success">In front</StatusChip>}
-        {app.hidden && <StatusChip tone="neutral">Hidden</StatusChip>}
+        {app.active && <StatusChip word="In front" />}
+        {app.hidden && <StatusChip word="Hidden" />}
         <span className="truncate">PID {app.pid}</span>
       </RowText>
       <RowActions

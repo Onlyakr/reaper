@@ -27,7 +27,7 @@ export function useBulkKill(
     () => rows.filter((row) => canSelectForKill(row)).map((row) => row.pid),
     [rows],
   );
-  const { selected, toggle, clear } = useSelection(selectable);
+  const { selected, toggle, clear, selectAll } = useSelection(selectable);
   const { running, busy, run } = useBulkEnd();
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const graceSecs = useGracePeriod();
@@ -64,6 +64,9 @@ export function useBulkKill(
     selected,
     toggle,
     clear,
+    /** Selects the given rows that can be selected (Own Processes). */
+    selectAll: (shown: readonly KillableRow[]) =>
+      selectAll(shown.filter((row) => canSelectForKill(row)).map((row) => row.pid)),
     running,
     busy,
     targets,

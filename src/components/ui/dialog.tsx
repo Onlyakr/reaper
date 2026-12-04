@@ -3,7 +3,9 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { cn } from "@/lib/utils";
 
 import { ClearIcon, Icon } from "@/components/icons";
+import { ShortcutKeys } from "@/components/shortcut-keys";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -59,13 +61,26 @@ function DialogContent({
       >
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            aria-label="Close"
-            render={<Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />}
-          >
-            <Icon icon={ClearIcon} strokeWidth={2} />
-          </DialogPrimitive.Close>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <DialogPrimitive.Close
+                  data-slot="dialog-close"
+                  aria-label="Close"
+                  aria-keyshortcuts="Escape"
+                  render={
+                    <Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />
+                  }
+                />
+              }
+            >
+              <Icon icon={ClearIcon} strokeWidth={2} />
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              Close
+              <ShortcutKeys keys="escape" />
+            </TooltipContent>
+          </Tooltip>
         )}
       </DialogPrimitive.Popup>
     </DialogPortal>

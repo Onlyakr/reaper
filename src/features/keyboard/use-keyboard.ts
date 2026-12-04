@@ -1,12 +1,17 @@
 import { createContext, useContext, useEffect, useRef } from "react";
 
-import { commandFor, focusKindOf } from "./keymap";
+import { copyPid } from "@/features/list/copy";
+
+import { commandFor, focusKindOf, type FocusKind } from "./keymap";
+import { activeRowElement, pressRowButton, rowPid } from "./use-row-cursor";
 
 /** What the active tab does for each key. */
 export interface TabKeys {
   focusSearch: () => void;
   move: (by: -1 | 1) => void;
   toggleSelect: () => void;
+  /** Selects every row in the list that can be selected. */
+  selectAll: () => void;
   end: () => void;
   forceEnd?: () => void;
   refresh: () => void;
@@ -45,53 +50,84 @@ export function useTabKeys(keys: TabKeys) {
   });
 }
 
+/** App-level keys: they work the same on every tab. */
+export interface AppKeys {
+  onTab: (index: 0 | 1 | 2) => void;
+  onEscapeIdle: () => void;
+  onHelp: () => void;
+  onSettings: () => void;
+  onPalette: () => void;
+}
+
+/** The row the row keys act on: the focused row, else the list's active row. */
+function targetRow(focus: FocusKind): Element | null {
+  return focus === "row" ? document.activeElement : activeRowElement();
+}
+
+function hasTextSelection(): boolean {
+  const selection = window.getSelection();
+  return selection !== null && !selection.isCollapsed && selection.toString() !== "";
+}
+
 /**
- * The one window key listener. App-level keys (tabs, Help, Esc closing the popover) go to the
- * callbacks here, the rest to the active tab's `TabKeys`.
+ * The one window key listener. App-level keys (tabs, Help, Settings, the command palette, Esc
+ * closing the popover) go to `AppKeys`, row keys to the row's own buttons, the rest to the active
+ * tab's `TabKeys`.
  */
 export function useKeyboard({
   slot,
   enabled,
-  onTab,
-  onEscapeIdle,
-  onHelp,
-}: {
-  slot: TabKeysSlot;
-  enabled: boolean;
-  onTab: (index: 0 | 1 | 2) => void;
-  onEscapeIdle: () => void;
-  onHelp: () => void;
-}) {
-  const latest = useRef({ enabled, onTab, onEscapeIdle, onHelp });
+  ...appKeys
+}: AppKeys & { slot: TabKeysSlot; enabled: boolean }) {
+  const latest = useRef({ enabled, appKeys });
   useEffect(() => {
-    latest.current = { enabled, onTab, onEscapeIdle, onHelp };
+    latest.current = { enabled, appKeys };
   });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing) return;
+      const focus = focusKindOf(document.activeElement);
       const command = commandFor({
         key: event.key,
         metaKey: event.metaKey,
         altKey: event.altKey,
         ctrlKey: event.ctrlKey,
         shiftKey: event.shiftKey,
-        focus: focusKindOf(document.activeElement),
+        focus,
+        textSelected: hasTextSelection(),
       });
       if (command === null) return;
-      // ⌘R and ⌘F belong to Reaper: never let the webview reload or open its own find.
-      if (command.kind === "refresh" || command.kind === "focusSearch") event.preventDefault();
-      const { enabled, onTab, onEscapeIdle, onHelp } = latest.current;
+      // ⌘R, ⌘F and ⌘A belong to Reaper: never let the webview reload, find or select the page.
+      if (["refresh", "focusSearch", "selectAll"].includes(command.kind)) event.preventDefault();
+      const { enabled, appKeys } = latest.current;
       const tab = slot.get();
       if (!enabled) return;
       event.preventDefault();
       switch (command.kind) {
         case "tab":
-          return onTab(command.index);
+          return appKeys.onTab(command.index);
         case "help":
-          return onHelp();
+          return appKeys.onHelp();
+        case "settings":
+          return appKeys.onSettings();
+        case "palette":
+          return appKeys.onPalette();
+        case "mainAction":
+          pressRowButton(targetRow(focus), "main");
+          return;
+        case "moreActions":
+          pressRowButton(targetRow(focus), "more");
+          return;
+        case "copyPid": {
+          const pid = rowPid(targetRow(focus));
+          if (pid !== null) copyPid(pid).onSelect();
+          return;
+        }
+        case "selectAll":
+          return tab?.selectAll();
         case "escape":
-          if (!tab?.escape()) onEscapeIdle();
+          if (!tab?.escape()) appKeys.onEscapeIdle();
           return;
         case "move":
           return tab?.move(command.by);

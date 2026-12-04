@@ -29,7 +29,7 @@ Layout top to bottom:
 3. **Search field** with its shortcut chip.
 4. **List**.
 5. **Action bar**, shown while rows are selected ("2 selected", Clear, the bulk action).
-6. **Status bar** (36 px, no rule above it): what the keyboard can do now ("↑ ↓ to move · Space to select") and key chips for the main actions and Help.
+6. **Status bar** (36 px, no rule above it): what the keyboard can do now ("↑ ↓ to move · Space to select", or the selected count) and three key hints: Search `/`, Quit or Kill `↩`, Commands `⌘K`. Help has its own header button.
 
 ## Layout and hierarchy
 
@@ -113,10 +113,10 @@ Panels, rows, menus, dialogs and toasts stay flat. Increase Contrast gives every
 
 ## Components
 
-shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, AlertDialog, DropdownMenu (the row's More menu), Tooltip, Sonner, Kbd, Switch, Slider. Icons: Hugeicons, imported in one icons file. App icons come from the system.
+shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, AlertDialog, DropdownMenu (the row's More menu), Tooltip, Sonner, Kbd, Switch, Slider, Command (cmdk, for the ⌘K palette). Icons: Hugeicons, imported in one icons file. App icons come from the system.
 
 - Shortcuts are printed only through one `ShortcutKeys` component that draws `Kbd` chips, so a shortcut looks the same everywhere.
-- Tooltips open after 600 ms, name the action and show its shortcut. A tooltip is never the only place a fact lives.
+- Tooltips open after 600 ms. Every icon-only control (Help, Settings, More, Clear selection, Close, Back, a row's checkbox) and every row button has one that names it and shows its shortcut (Quit `↩`, More `⌘.`). Every status chip has one that explains the word ("Needs admin password: Another user runs it. macOS will ask for your password; Reaper never sees it."), from the same text Help shows. A tooltip is never the only place a fact lives.
 
 ## Rows and states
 
@@ -132,7 +132,7 @@ shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, Aler
 ## Help and first run
 
 - **Welcome** (onboarding): shown once on first launch, two steps. Step 1: what Reaper is, one plain item per tab with a real-life sentence, how to open Reaper (the menu bar scythe, ⌥⌘K), and the safety promise as the one box. Step 2: Launch at login, Menu bar only, and a "try ⌥⌘K" hint. Done is remembered in Settings; Help can show it again.
-- **Help** (`?` button, or `?` / ⌘/ key): a sheet built for scanning: three short titled sections (Tabs, Status words, Keyboard) separated by space. The shortcut table is a plain two-column list of keycaps and a few words each, with no boxes.
+- **Help** (`?` button, or `?` / ⌘/ key): a sheet built for scanning: three short titled sections (Tabs, Status words with every chip, Keyboard) separated by space. The shortcut table is a plain two-column list of keycaps and a few words each, with no boxes.
 
 ## Accessibility
 
@@ -145,7 +145,28 @@ shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, Aler
 
 ## Keyboard
 
-`⌘1` to `⌘3` tabs, `⌘F` search, `↑` `↓` move, `Space` select, `⌘⌫` Quit or Kill, `⌥⌘⌫` Force Quit, `⌘R` refresh, `⌘,` Settings, `?` Help, `Esc` clears the search, then the selection, then closes the popover in Menu bar only mode. In a confirm, focus starts on Cancel and Return presses the focused button.
+One key handler, one key-to-command map (`src/features/keyboard/keymap.ts`, with tests). Typing keys stay with a focused text field; an open dialog, menu or listbox keeps every key.
+
+| Action                         | Keys                                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Open Reaper from any App       | `⌥⌘K` (set in Settings)                                                                                             |
+| Commands (palette)             | `⌘K`                                                                                                                |
+| Search                         | `/` (when not typing) or `⌘F`                                                                                       |
+| Tabs                           | `⌘1` to `⌘3`                                                                                                        |
+| Move between rows              | `↑` `↓`                                                                                                             |
+| Main action of the focused row | `Return` or `⌘⌫`: Quit, Kill or Kill as admin…; Kill still confirms. With rows selected, `⌘⌫` acts on the selection |
+| Row More menu                  | `⌘.` or `→`                                                                                                         |
+| Force Quit                     | `⌥⌘⌫`                                                                                                               |
+| Select, select all             | `Space`, `⌘A`                                                                                                       |
+| Copy the row's PID             | `⌘C` on a row (copies text instead when text is selected)                                                           |
+| Refresh                        | `⌘R`                                                                                                                |
+| Help                           | `?` or `⌘/`                                                                                                         |
+| Settings                       | `⌘,`                                                                                                                |
+| Esc                            | Closes Commands, then clears the search, then the selection, then hides the popover in Menu bar only mode           |
+
+In a confirm, focus starts on Cancel and Return presses the focused button.
+
+**Commands (⌘K)**: a dialog surface near the top of the window with one search field and results grouped by space under small headings: Apps, Listening Ports, Processes, Commands (Settings, Help, Refresh, Text size, Sound effects, Menu bar only, Show welcome). Ranking: exact port, exact PID, name prefix, name contains, then a port or PID that contains the query; a group with a better best match moves up, so `3000` shows the Process on port 3000 first. Return runs the result's main action through the same paths as the row (Force Quit, Kill and Kill as admin confirm first); `⌘.` lists its other actions, Esc steps back. The selected result has the row hover fill; a footer line says what Return, `⌘.` and Esc do. A combobox over a listbox for VoiceOver; focus returns to where it was.
 
 ## Motion
 

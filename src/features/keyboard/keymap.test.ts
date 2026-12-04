@@ -36,6 +36,7 @@ describe("commandFor", () => {
 
   test("Space selects only when no control or field would use it", () => {
     expect(commandFor(press(" "))).toEqual({ kind: "toggleSelect" });
+    expect(commandFor(press(" ", { focus: "row" }))).toEqual({ kind: "toggleSelect" });
     expect(commandFor(press(" ", { focus: "text" }))).toBeNull();
     expect(commandFor(press(" ", { focus: "control" }))).toBeNull();
   });
@@ -75,7 +76,6 @@ describe("commandFor", () => {
   test("⌘/ opens Help from anywhere, even the search field", () => {
     expect(commandFor(press("/", cmd))).toEqual({ kind: "help" });
     expect(commandFor(press("/", { ...cmd, focus: "text" }))).toEqual({ kind: "help" });
-    expect(commandFor(press("/"))).toBeNull();
     expect(commandFor(press("/", { ...cmd, altKey: true }))).toBeNull();
   });
 
@@ -87,7 +87,52 @@ describe("commandFor", () => {
   test("ignores Control and Shift chords", () => {
     expect(commandFor(press("r", { ...cmd, shiftKey: true }))).toBeNull();
     expect(commandFor(press("f", { ctrlKey: true }))).toBeNull();
-    expect(commandFor(press(",", cmd))).toBeNull();
+    expect(commandFor(press("k", { ...cmd, altKey: true }))).toBeNull();
+  });
+
+  test("⌘K opens the command palette and ⌘, Settings, even from the search field", () => {
+    expect(commandFor(press("k", cmd))).toEqual({ kind: "palette" });
+    expect(commandFor(press("k", { ...cmd, focus: "text" }))).toEqual({ kind: "palette" });
+    expect(commandFor(press(",", cmd))).toEqual({ kind: "settings" });
+    expect(commandFor(press(",", { ...cmd, focus: "text" }))).toEqual({ kind: "settings" });
+    expect(commandFor(press("k", { ...cmd, focus: "dialog" }))).toBeNull();
+  });
+
+  test("/ focuses search unless you are typing in a field", () => {
+    expect(commandFor(press("/"))).toEqual({ kind: "focusSearch" });
+    expect(commandFor(press("/", { focus: "row" }))).toEqual({ kind: "focusSearch" });
+    expect(commandFor(press("/", { focus: "control" }))).toEqual({ kind: "focusSearch" });
+    expect(commandFor(press("/", { focus: "text" }))).toBeNull();
+  });
+
+  test("Return on a row runs its main action; elsewhere it stays with the focused element", () => {
+    expect(commandFor(press("Enter", { focus: "row" }))).toEqual({ kind: "mainAction" });
+    expect(commandFor(press("Enter", { focus: "control" }))).toBeNull();
+    expect(commandFor(press("Enter", { focus: "text" }))).toBeNull();
+    expect(commandFor(press("Enter"))).toBeNull();
+    expect(commandFor(press("Enter", { ...cmd, focus: "row" }))).toBeNull();
+  });
+
+  test("⌘. or → opens the row's More menu", () => {
+    expect(commandFor(press(".", cmd))).toEqual({ kind: "moreActions" });
+    expect(commandFor(press(".", { ...cmd, focus: "row" }))).toEqual({ kind: "moreActions" });
+    expect(commandFor(press(".", { ...cmd, focus: "text" }))).toBeNull();
+    expect(commandFor(press("ArrowRight", { focus: "row" }))).toEqual({ kind: "moreActions" });
+    expect(commandFor(press("ArrowRight", { focus: "text" }))).toBeNull();
+    expect(commandFor(press("ArrowRight", { focus: "control" }))).toBeNull();
+  });
+
+  test("⌘A selects every row, but selects text in a field", () => {
+    expect(commandFor(press("a", cmd))).toEqual({ kind: "selectAll" });
+    expect(commandFor(press("a", { ...cmd, focus: "row" }))).toEqual({ kind: "selectAll" });
+    expect(commandFor(press("a", { ...cmd, focus: "text" }))).toBeNull();
+  });
+
+  test("⌘C on a row copies its PID, unless text is selected", () => {
+    expect(commandFor(press("c", { ...cmd, focus: "row" }))).toEqual({ kind: "copyPid" });
+    expect(commandFor(press("c", { ...cmd, focus: "row", textSelected: true }))).toBeNull();
+    expect(commandFor(press("c", { ...cmd, focus: "text" }))).toBeNull();
+    expect(commandFor(press("c", cmd))).toBeNull();
   });
 });
 

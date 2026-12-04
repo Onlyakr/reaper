@@ -22,7 +22,10 @@ function useDemoMode(): boolean {
   return demo;
 }
 
-/** The bottom bar: what the keyboard can do now, and the keys for the main action and Help. */
+/**
+ * The bottom bar: what the keyboard can do now. Search, the main action and Commands; Help has
+ * its own button in the header.
+ */
 export function StatusBar({ selected, action }: { selected: number; action: "Quit" | "Kill" }) {
   const demo = useDemoMode();
   return (
@@ -30,19 +33,19 @@ export function StatusBar({ selected, action }: { selected: number; action: "Qui
       <span className="min-w-0 flex-1 truncate">
         {selected > 0 ? `${selected} selected` : "↑ ↓ to move · Space to select"}
       </span>
-      {demo && (
-        <span title="Sample data for screenshots. Nothing on this Mac is ended.">
-          <StatusChip tone="neutral">Demo</StatusChip>
-        </span>
-      )}
-      <span className="flex shrink-0 items-center gap-1.5">
-        {action}
-        <ShortcutKeys keys="mod+backspace" />
-      </span>
-      <span className="flex shrink-0 items-center gap-1.5">
-        Help
-        <ShortcutKeys keys={["?"]} />
-      </span>
+      {demo && <StatusChip word="Demo" />}
+      <Hint label="Search" keys={["/"]} />
+      <Hint label={action} keys="enter" />
+      <Hint label="Commands" keys="mod+k" />
     </footer>
+  );
+}
+
+function Hint({ label, keys }: { label: string; keys: string | readonly string[] }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {label}
+      <ShortcutKeys keys={keys} />
+    </span>
   );
 }

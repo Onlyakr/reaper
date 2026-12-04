@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { hasEnded } from "@/features/list/use-row-exit";
-import { killProcess, type Access } from "@/lib/commands";
+import { killProcess, type Access, type EndOutcome } from "@/lib/commands";
 import { playOutcomeSound, playSound } from "@/lib/sound";
 import { toastOutcome } from "@/lib/toast-outcome";
 import type { KillRequest } from "./kill-confirm";
@@ -19,7 +19,10 @@ export function killRequestFor(row: {
  * The confirm, Kill and outcome flow shared by the Ports and Processes tabs. `onEnded` plays the
  * row's exit; any other outcome toasts and refreshes.
  */
-export function useKill(onSettled: () => unknown, onEnded: (pid: number) => void) {
+export function useKill(
+  onSettled: () => unknown,
+  onEnded: (pid: number, outcome: EndOutcome, name: string) => void,
+) {
   const [confirming, setConfirming] = useState<KillRequest | null>(null);
   const [killing, setKilling] = useState<ReadonlySet<number>>(new Set());
 
@@ -38,7 +41,7 @@ export function useKill(onSettled: () => unknown, onEnded: (pid: number) => void
             next.delete(pid);
             return next;
           });
-          if (hasEnded(outcome)) onEnded(pid);
+          if (hasEnded(outcome)) onEnded(pid, outcome, name);
           else void onSettled();
         });
     },
