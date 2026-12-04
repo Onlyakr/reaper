@@ -131,7 +131,11 @@ export interface Settings {
   welcomeDone: boolean;
   /** Short UI sounds, off by default. */
   soundEffects: boolean;
+  textSize: TextSize;
 }
+
+/** Body text 14 px (default) or 16 px (large). */
+export type TextSize = "default" | "large";
 
 export function getSettings(): Promise<Settings> {
   return invoke<Settings>("get_settings");
@@ -162,6 +166,10 @@ export function setWelcomeDone(done: boolean): Promise<Settings> {
 
 export function setSoundEffects(enabled: boolean): Promise<Settings> {
   return invoke<Settings>("set_sound_effects", { enabled });
+}
+
+export function setTextSize(size: TextSize): Promise<Settings> {
+  return invoke<Settings>("set_text_size", { size });
 }
 
 /** Fired when the tray menu's "Settings…" is chosen. */

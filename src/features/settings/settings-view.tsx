@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 import { BackIcon, Icon } from "@/components/icons";
 import { ShortcutKeys } from "@/components/shortcut-keys";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -13,14 +21,22 @@ import {
   setShortcut,
   setShortcutRecording,
   setSoundEffects,
+  setTextSize,
   type Settings,
+  type TextSize,
 } from "@/lib/commands";
 import { syncSoundEffects } from "@/lib/sound";
 
 import { captureShortcut } from "./shortcut-keys";
+import { markTextSize } from "./text-size";
 import { markWindowMode } from "./window-mode";
 
 const DEFAULT_SHORTCUT = "alt+super+KeyK";
+
+const TEXT_SIZES: readonly { value: TextSize; label: string }[] = [
+  { value: "default", label: "Default" },
+  { value: "large", label: "Large" },
+];
 
 type Recorder =
   | { kind: "idle" }
@@ -57,6 +73,10 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
   const [shortcutError, setShortcutError] = useState<string | null>(null);
   const [recorder, setRecorder] = useState<Recorder>({ kind: "idle" });
   const [grace, setGrace] = useState<number | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Settings replaces the tabs, so it takes focus: VoiceOver starts here and Tab stays inside.
+  useEffect(() => rootRef.current?.focus(), []);
 
   useEffect(() => {
     void getSettings().then(setSettings, (reason: unknown) => setError(String(reason)));
@@ -121,15 +141,23 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
   const graceSecs = grace ?? settings?.gracePeriodSecs ?? 3;
 
   return (
-    <div className="flex h-full flex-col">
+    <div
+      ref={rootRef}
+      tabIndex={-1}
+      role="region"
+      aria-labelledby="settings-title"
+      className="flex h-full flex-col outline-none"
+    >
       <header
         data-tauri-drag-region
         className="flex h-12 shrink-0 items-center gap-2 px-3 in-data-[window=normal]:pl-20"
       >
         <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={onClose}>
-          <Icon icon={BackIcon} />
+          <Icon icon={BackIcon} aria-hidden />
         </Button>
-        <h1 className="text-title font-semibold text-fg">Settings</h1>
+        <h1 id="settings-title" className="text-title font-semibold text-fg">
+          Settings
+        </h1>
       </header>
       <div className="mx-3 mb-3 flex min-h-0 flex-col gap-2">
         {error && (
@@ -241,6 +269,36 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 </Button>
               )}
             </div>
+          </SettingRow>
+          <SettingRow
+            label="Text size"
+            hint={
+              <p className="text-caption text-fg-muted">
+                Body text at 14 or 16 px. Every other size follows.
+              </p>
+            }
+          >
+            <SegmentedControl
+              aria-label="Text size"
+              value={settings?.textSize ?? "default"}
+              disabled={settings === null}
+              options={TEXT_SIZES}
+              onValueChange={(size) => {
+                markTextSize(size);
+                void apply(
+                  setTextSize(size).then(
+                    (next) => {
+                      markTextSize(next.textSize);
+                      return next;
+                    },
+                    (reason: unknown) => {
+                      markTextSize(settings?.textSize ?? "default");
+                      throw reason;
+                    },
+                  ),
+                );
+              }}
+            />
           </SettingRow>
           <SettingRow
             label="Grace Period"

@@ -33,6 +33,17 @@ export function countOf(count: number, noun: Noun): string {
   return `${count} ${count === 1 ? noun.one : noun.many}`;
 }
 
+const DOING: Record<EndAction, string> = {
+  Quit: "Quitting",
+  "Force Quit": "Force quitting",
+  Kill: "Killing",
+};
+
+/** What the live region says as a bulk end starts; its summary toast says how it went. */
+export function bulkStartAnnouncement(action: EndAction, count: number, noun: Noun): string {
+  return `${DOING[action]} ${countOf(count, noun)}…`;
+}
+
 function ended(outcome: EndOutcome): boolean {
   return outcome.kind === "ended" || outcome.kind === "endedAfterSigkill";
 }

@@ -8,6 +8,7 @@ export function useHelp() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [welcomeFromHelp, setWelcomeFromHelp] = useState(false);
 
   useEffect(() => {
     void getSettings().then(
@@ -24,6 +25,8 @@ export function useHelp() {
     setSettings,
     helpOpen,
     welcomeOpen: welcomeOpen && settings !== null,
+    /** Shown again from Help (not the first run), so focus goes back to the Help button. */
+    welcomeFromHelp,
     setHelpOpen,
     /** Reads the settings again, since the shortcut may have changed in Settings. */
     openHelp: () => {
@@ -32,6 +35,7 @@ export function useHelp() {
     },
     showWelcome: () => {
       setHelpOpen(false);
+      setWelcomeFromHelp(true);
       setWelcomeOpen(true);
     },
     finishWelcome: () => {

@@ -81,10 +81,8 @@
   }
 }
 
-@theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-
+/* Type sizes stay variables (not inline) so the Text size setting can scale them all at once. */
+@theme {
   --text-caption: 12px;
   --text-caption--line-height: 16px;
   --text-body: 14px;
@@ -93,6 +91,23 @@
   --text-title--line-height: 22px;
   --text-welcome: 20px;
   --text-welcome--line-height: 26px;
+}
+
+/* Text size Large (Settings): body 16 px, every other size up with it. Layout sizes stay put. */
+:root[data-text-size="large"] {
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-body: 16px;
+  --text-body--line-height: 20px;
+  --text-title: 18px;
+  --text-title--line-height: 24px;
+  --text-welcome: 22px;
+  --text-welcome--line-height: 28px;
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   --color-bg: var(--bg);
   --color-raised: var(--raised);
@@ -201,15 +216,32 @@
     height: 100%;
   }
 
+  /* The root keeps the browser's 16 px, so 1 rem stays 16 px and the 4 px spacing grid is exact. */
   html {
-    @apply font-sans text-body;
+    @apply font-sans;
     -webkit-font-smoothing: antialiased;
   }
 
   body {
-    @apply bg-bg text-fg;
+    @apply bg-bg text-body text-fg;
     cursor: default;
     -webkit-user-select: none;
     user-select: none;
+  }
+}
+
+/*
+ * Reduce Motion: a net under every transition and animation, including the ones in shadcn and
+ * Sonner. Components that move with JavaScript (StatusMark, Counter, Stepper, row exit) check the
+ * same setting themselves.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -107,6 +107,7 @@ pub fn run() {
             settings::set_menu_bar_only,
             settings::set_welcome_done,
             settings::set_sound_effects,
+            settings::set_text_size,
             popover::hide_window
         ])
         .build(tauri::generate_context!())

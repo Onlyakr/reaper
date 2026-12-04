@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { ClearIcon, Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { activeRowElement } from "@/features/keyboard/use-row-cursor";
 
 /** The bar under the list while rows are selected. Actions come from the tab. */
 export function BulkActionBar({
@@ -16,9 +17,24 @@ export function BulkActionBar({
   onClear: () => void;
   children: ReactNode;
 }) {
-  if (count === 0 && !busy) return null;
+  const shown = count > 0 || busy;
+  const focusInside = useRef(false);
+  // Clear or a bulk run hides the bar; focus that was on it goes back to the list.
+  useLayoutEffect(() => {
+    if (shown || !focusInside.current) return;
+    focusInside.current = false;
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) activeRowElement()?.focus();
+  }, [shown]);
+  if (!shown) return null;
   return (
     <section
+      onFocus={() => {
+        focusInside.current = true;
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget !== null) focusInside.current = false;
+      }}
       aria-label="Selected rows"
       className="mx-4 my-2 flex shrink-0 flex-wrap items-center justify-end gap-1.5 rounded-panel border bg-raised px-3 py-1.5"
     >

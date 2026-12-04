@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
+import { Announcer } from "@/components/announcer";
 import {
   AppsIcon,
   HelpIcon,
@@ -46,6 +47,17 @@ export function App() {
   const covered = settingsOpen || help.welcomeOpen;
   const soundEffects = help.settings?.soundEffects ?? false;
   useEffect(() => syncSoundEffects(soundEffects), [soundEffects]);
+  const header = useRef<HTMLElement>(null);
+  const helpButton = useRef<HTMLButtonElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  useReturnFocus({
+    settingsOpen,
+    welcomeOpen: help.welcomeOpen,
+    welcomeFromHelp: help.welcomeFromHelp,
+    header,
+    helpButton,
+    settingsButton,
+  });
   useKeyboard({
     slot: tabKeys,
     enabled: !covered,
@@ -73,7 +85,13 @@ export function App() {
           className="h-full gap-0"
           hidden={covered}
         >
-          <AppHeader onOpenHelp={help.openHelp} onOpenSettings={() => setSettingsOpen(true)} />
+          <AppHeader
+            ref={header}
+            helpButton={helpButton}
+            settingsButton={settingsButton}
+            onOpenHelp={help.openHelp}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
           <TabsContent value="apps" className="min-h-0">
             <AppsTab />
           </TabsContent>
@@ -92,37 +110,96 @@ export function App() {
         />
       </TooltipProvider>
       <Toaster />
+      <Announcer />
     </TabKeysContext>
   );
 }
 
+/**
+ * Settings and Welcome replace the tabs, so the control that had focus is hidden while they are
+ * open. When they close, focus goes to where the user will look next: the Settings button after
+ * Settings, the Help button after a Welcome opened from Help, the selected tab after the first-run
+ * Welcome.
+ */
+function useReturnFocus({
+  settingsOpen,
+  welcomeOpen,
+  welcomeFromHelp,
+  header,
+  helpButton,
+  settingsButton,
+}: {
+  settingsOpen: boolean;
+  welcomeOpen: boolean;
+  welcomeFromHelp: boolean;
+  header: RefObject<HTMLElement | null>;
+  helpButton: RefObject<HTMLButtonElement | null>;
+  settingsButton: RefObject<HTMLButtonElement | null>;
+}) {
+  const was = useRef({ settingsOpen, welcomeOpen, welcomeFromHelp });
+  useEffect(() => {
+    const before = was.current;
+    was.current = { settingsOpen, welcomeOpen, welcomeFromHelp };
+    if (settingsOpen || welcomeOpen) return;
+    let target: HTMLElement | null = null;
+    if (before.settingsOpen) target = settingsButton.current;
+    else if (before.welcomeOpen && before.welcomeFromHelp) target = helpButton.current;
+    else if (before.welcomeOpen) {
+      target =
+        header.current?.querySelector<HTMLElement>("[role='tab'][aria-selected='true']") ?? null;
+    }
+    target?.focus({ focusVisible: true } as FocusOptions);
+  }, [settingsOpen, welcomeOpen, welcomeFromHelp, header, helpButton, settingsButton]);
+}
+
 /** Traffic lights, the tabs (icon and name), then Help and Settings. The drag region. */
 function AppHeader({
+  ref,
+  helpButton,
+  settingsButton,
   onOpenHelp,
   onOpenSettings,
 }: {
+  ref: RefObject<HTMLElement | null>;
+  helpButton: RefObject<HTMLButtonElement | null>;
+  settingsButton: RefObject<HTMLButtonElement | null>;
   onOpenHelp: () => void;
   onOpenSettings: () => void;
 }) {
   return (
     <header
+      ref={ref}
       data-tauri-drag-region
       className="flex h-12 shrink-0 items-center gap-1.5 px-3 in-data-[window=normal]:pl-20"
     >
       <div data-tauri-drag-region className="flex min-w-0 flex-1 justify-center">
         <TabsList>
-          {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="px-2.5">
+          {TABS.map((tab, index) => (
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              aria-keyshortcuts={`Meta+${index + 1}`}
+              className="px-2.5"
+            >
               <Icon icon={tab.icon} strokeWidth={1.8} aria-hidden className="max-[440px]:hidden" />
               {tab.label}
             </TabsTrigger>
           ))}
         </TabsList>
       </div>
-      <HeaderButton label="Help" keys={["?"]} icon={HelpIcon} onClick={onOpenHelp} />
       <HeaderButton
+        ref={helpButton}
+        label="Help"
+        keys={["?"]}
+        ariaKeys="?"
+        icon={HelpIcon}
+        onClick={onOpenHelp}
+      />
+      <HeaderButton
+        ref={settingsButton}
         label="Settings"
         keys="mod+comma"
+        ariaKeys="Meta+,"
         icon={SettingsIcon}
         onClick={onOpenSettings}
       />
@@ -131,22 +208,35 @@ function AppHeader({
 }
 
 function HeaderButton({
+  ref,
   label,
   keys,
+  ariaKeys,
   icon,
   onClick,
 }: {
+  ref: RefObject<HTMLButtonElement | null>;
   label: string;
   keys: string | readonly string[];
+  ariaKeys: string;
   icon: typeof HelpIcon;
   onClick: () => void;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<Button variant="secondary" size="icon" aria-label={label} onClick={onClick} />}
+        render={
+          <Button
+            ref={ref}
+            variant="secondary"
+            size="icon"
+            aria-label={label}
+            aria-keyshortcuts={ariaKeys}
+            onClick={onClick}
+          />
+        }
       >
-        <Icon icon={icon} strokeWidth={1.8} />
+        <Icon icon={icon} strokeWidth={1.8} aria-hidden />
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {label}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { commandFor, moveCursor, type KeyPress } from "./keymap";
+import { commandFor, cursorAfterChange, moveCursor, sameKeys, type KeyPress } from "./keymap";
 
 function press(key: string, extra: Partial<KeyPress> = {}): KeyPress {
   return {
@@ -111,5 +111,35 @@ describe("moveCursor", () => {
 
   test("has no row in an empty list", () => {
     expect(moveCursor([], 10, 1)).toBeNull();
+  });
+});
+
+describe("cursorAfterChange", () => {
+  test("keeps the active row while it is still listed", () => {
+    expect(cursorAfterChange([1, 2, 3], [3, 2, 1], 2)).toBe(2);
+    expect(cursorAfterChange([1, 2], [1, 2], null)).toBeNull();
+  });
+
+  test("moves to the next row when the active one is gone", () => {
+    expect(cursorAfterChange([1, 2, 3], [1, 3], 2)).toBe(3);
+    expect(cursorAfterChange([1, 2, 3, 4], [1, 4], 2)).toBe(4);
+  });
+
+  test("falls back to the row before when the last one is gone", () => {
+    expect(cursorAfterChange([1, 2, 3], [1, 2], 3)).toBe(2);
+  });
+
+  test("lands on the first row, or nothing, when no neighbour is left", () => {
+    expect(cursorAfterChange([1, 2], [7, 8], 2)).toBe(7);
+    expect(cursorAfterChange([1], [], 1)).toBeNull();
+    expect(cursorAfterChange([1, 2], [5], 9)).toBe(5);
+  });
+});
+
+describe("sameKeys", () => {
+  test("compares keys in order", () => {
+    expect(sameKeys([1, 2], [1, 2])).toBe(true);
+    expect(sameKeys([1, 2], [2, 1])).toBe(false);
+    expect(sameKeys([1], [1, 2])).toBe(false);
   });
 });

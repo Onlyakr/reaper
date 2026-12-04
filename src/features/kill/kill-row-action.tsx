@@ -6,16 +6,13 @@ import type { ExitPhase } from "@/features/list/row-progress";
 import { StatusChip } from "@/features/list/status-chip";
 import type { Access } from "@/lib/commands";
 
-/** The status word for who owns a Process: Yours, Needs admin password, Protected. */
+import { ACCESS_WORD } from "./access-word";
+
+const ACCESS_TONE = { own: "success", foreign: "warning", protected: "neutral" } as const;
+
+/** The status chip for who owns a Process: Yours, Needs admin password, Protected. */
 export function AccessChip({ access }: { access: Access }) {
-  switch (access) {
-    case "own":
-      return <StatusChip tone="success">Yours</StatusChip>;
-    case "foreign":
-      return <StatusChip tone="warning">Needs admin password</StatusChip>;
-    case "protected":
-      return <StatusChip tone="neutral">Protected</StatusChip>;
-  }
+  return <StatusChip tone={ACCESS_TONE[access]}>{ACCESS_WORD[access]}</StatusChip>;
 }
 
 /**
@@ -29,6 +26,7 @@ export function KillRowAction({
   access,
   protectedReason,
   killing,
+  inBulk,
   exit,
   onKill,
 }: {
@@ -38,6 +36,7 @@ export function KillRowAction({
   access: Access;
   protectedReason: string | null;
   killing: boolean;
+  inBulk: boolean;
   exit: ExitPhase | null;
   onKill: () => void;
 }) {
@@ -65,6 +64,7 @@ export function KillRowAction({
           busyLabel: "Killing…",
           accessibleName: `${access === "foreign" ? "Kill as admin" : "Kill"} ${name}, PID ${pid}`,
           busy: killing,
+          inBulk,
           exit,
           onClick: onKill,
         }}
@@ -76,5 +76,7 @@ export function KillRowAction({
 
 /** As wide as "Kill as admin…" and More, so the columns before it line up on every row. */
 function ActionColumn({ children }: { children: ReactNode }) {
-  return <div className="flex w-36 shrink-0 justify-end">{children}</div>;
+  return (
+    <div className="flex w-36 shrink-0 justify-end in-data-[text-size=large]:w-40">{children}</div>
+  );
 }

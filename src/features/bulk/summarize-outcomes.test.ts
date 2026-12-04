@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { APP, PROCESS, nameList, summarizeOutcomes, type BulkResult } from "./summarize-outcomes";
+import {
+  APP,
+  PROCESS,
+  bulkStartAnnouncement,
+  nameList,
+  summarizeOutcomes,
+  type BulkResult,
+} from "./summarize-outcomes";
 
 const ended = (name: string, pid: number): BulkResult => ({
   name,
@@ -72,5 +79,13 @@ describe("nameList", () => {
 
   test("shortens a long list", () => {
     expect(nameList(["a", "b", "c", "d", "e"])).toBe("a, b, c and 2 more");
+  });
+});
+
+describe("bulkStartAnnouncement", () => {
+  test("says the action and how many", () => {
+    expect(bulkStartAnnouncement("Quit", 3, APP)).toBe("Quitting 3 Apps…");
+    expect(bulkStartAnnouncement("Force Quit", 1, APP)).toBe("Force quitting 1 App…");
+    expect(bulkStartAnnouncement("Kill", 2, PROCESS)).toBe("Killing 2 Processes…");
   });
 });
