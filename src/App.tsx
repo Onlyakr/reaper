@@ -45,7 +45,7 @@ export function App() {
       >
         <header
           data-tauri-drag-region
-          className="relative flex h-13 shrink-0 items-center justify-center px-12"
+          className="relative flex h-12 shrink-0 items-center justify-center px-12 in-data-[window=normal]:pl-20"
         >
           <TabsList className="w-full max-w-64">
             {TABS.map((tab) => (

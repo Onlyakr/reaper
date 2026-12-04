@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
+use crate::popover;
 use crate::shortcut::{self, ShortcutStatus};
 
 pub const GRACE_PERIOD_SECS: std::ops::RangeInclusive<u8> = 1..=10;
@@ -21,6 +22,8 @@ const FILE_NAME: &str = "settings.json";
 pub struct Settings {
     pub shortcut: String,
     pub grace_period_secs: u8,
+    /// No Dock icon; the window opens as a popover under the tray icon (ADR 0003).
+    pub menu_bar_only: bool,
 }
 
 impl Default for Settings {
@@ -28,6 +31,7 @@ impl Default for Settings {
         Self {
             shortcut: shortcut::DEFAULT_SHORTCUT.to_owned(),
             grace_period_secs: DEFAULT_GRACE_PERIOD_SECS,
+            menu_bar_only: false,
         }
     }
 }
@@ -131,6 +135,7 @@ pub struct SettingsView {
     pub launch_at_login: bool,
     pub shortcut: ShortcutStatus,
     pub grace_period_secs: u8,
+    pub menu_bar_only: bool,
 }
 
 fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
@@ -142,6 +147,7 @@ fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
         launch_at_login,
         shortcut: shortcut::shortcut_status(app.state()),
         grace_period_secs: store.get().grace_period_secs,
+        menu_bar_only: store.get().menu_bar_only,
     }
 }
 
@@ -190,6 +196,20 @@ pub fn set_grace_period(
     Ok(view(&app, &store))
 }
 
+/// Saves the mode, then switches the window at once; no restart needed. The window stays
+/// open and focused, since the change is made from Settings.
+#[tauri::command]
+pub fn set_menu_bar_only(
+    app: AppHandle,
+    store: State<'_, SettingsStore>,
+    enabled: bool,
+) -> Result<SettingsView, SettingsError> {
+    store.update(|settings| settings.menu_bar_only = enabled)?;
+    popover::apply_mode(&app, enabled);
+    popover::show(&app, None);
+    Ok(view(&app, &store))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +226,14 @@ mod tests {
         let settings = Settings::default();
         assert_eq!(settings.shortcut, "alt+super+KeyK");
         assert_eq!(settings.grace_period(), Duration::from_secs(3));
+        assert!(!settings.menu_bar_only);
+    }
+
+    #[test]
+    fn reads_menu_bar_only_and_keeps_older_files_in_normal_mode() {
+        assert!(Settings::from_json(r#"{"menuBarOnly":true}"#).menu_bar_only);
+        let older = Settings::from_json(r#"{"shortcut":"control+alt+KeyR","gracePeriodSecs":7}"#);
+        assert!(!older.menu_bar_only);
     }
 
     #[test]
@@ -244,11 +272,15 @@ mod tests {
         let store = SettingsStore::load(path.clone());
         assert_eq!(store.get(), Settings::default());
         store
-            .update(|settings| settings.grace_period_secs = 9)
+            .update(|settings| {
+                settings.grace_period_secs = 9;
+                settings.menu_bar_only = true;
+            })
             .unwrap();
 
         let reloaded = SettingsStore::load(path.clone());
         assert_eq!(reloaded.get().grace_period_secs, 9);
+        assert!(reloaded.get().menu_bar_only);
         assert!(!path.with_extension("json.partial").exists());
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }

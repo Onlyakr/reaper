@@ -14,7 +14,8 @@ pub const OPEN_SETTINGS: &str = "open-settings";
 /// 36 px for Retina; tray-icon scales it to the 18 pt menu bar height.
 const TEMPLATE_ICON: &[u8] = include_bytes!("../../design/brand/menubarTemplate@2x.png");
 
-/// The menu bar icon: left click opens and closes the window, right click shows the menu.
+/// The menu bar icon: left click opens or focuses the window (toggles the popover in Menu bar
+/// only mode), right click shows the menu.
 pub fn install(app: &AppHandle) -> tauri::Result<TrayIcon> {
     let menu = Menu::with_items(
         app,
@@ -43,7 +44,7 @@ fn on_icon_event(tray: &TrayIcon<Wry>, event: TrayIconEvent) {
         ..
     } = event
     {
-        popover::toggle(tray.app_handle(), Some(rect));
+        popover::on_tray_click(tray.app_handle(), rect);
     }
 }
 

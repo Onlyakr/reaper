@@ -11,7 +11,7 @@ mod shortcut;
 mod tray;
 
 use outcome::EndOutcome;
-use tauri::{Manager, WindowEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 
 #[tauri::command]
 async fn list_listening_ports() -> Result<Vec<ports::ClassifiedPort>, String> {
@@ -61,14 +61,19 @@ pub fn run() {
         )
         .setup(|app| {
             let store = settings::SettingsStore::load(settings::store_path(app.handle())?);
-            let saved_shortcut = store.get().shortcut;
+            let saved = store.get();
             app.manage(store);
-            // Menu bar mode: no Dock icon, no app menu; the tray icon is the way in.
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             tray::install(app.handle())?;
+            if let Some(window) = app.get_webview_window(popover::MAIN_WINDOW) {
+                popover::paint_background(&window);
+            }
+            popover::apply_mode(app.handle(), saved.menu_bar_only);
+            // Menu bar only mode starts hidden behind the tray icon; a normal window opens.
+            if !saved.menu_bar_only {
+                popover::show(app.handle(), None);
+            }
             // A conflict is reported to the UI and the log; Reaper still runs from the tray.
-            let _ = shortcut::register(app.handle(), &saved_shortcut);
+            let _ = shortcut::register(app.handle(), &saved.shortcut);
             apps::observe_workspace(app.handle().clone());
             Ok(())
         })
@@ -78,7 +83,12 @@ pub fn run() {
             }
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                popover::hide(window.app_handle());
+                popover::close(window.app_handle());
+            }
+            WindowEvent::ThemeChanged(_) => {
+                if let Some(window) = window.app_handle().get_webview_window(window.label()) {
+                    popover::paint_background(&window);
+                }
             }
             _ => {}
         })
@@ -94,8 +104,20 @@ pub fn run() {
             settings::set_launch_at_login,
             settings::set_shortcut,
             settings::set_grace_period,
+            settings::set_menu_bar_only,
             popover::hide_window
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to start Reaper");
+        .build(tauri::generate_context!())
+        .expect("failed to start Reaper")
+        .run(|app, event| {
+            // Clicking the Dock icon while the window is closed opens it again.
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = event
+            {
+                popover::show(app, None);
+            }
+        });
 }
