@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listProcesses, type ProcessInfo, type ProcessSort } from "@/lib/commands";
+import { latestOnly } from "@/lib/latest-only";
 
 const SKELETON_DELAY_MS = 150;
 const AUTO_REFRESH_MS = 5000;
@@ -20,22 +21,20 @@ export function useProcesses(sort: ProcessSort, limit: number): ProcessesState {
   const [processes, setProcesses] = useState<ProcessInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
-  const latestRequest = useRef(0);
+  const [latest] = useState(latestOnly);
 
-  const refresh = useCallback(() => {
-    const request = ++latestRequest.current;
-    return listProcesses(sort, limit).then(
-      (next) => {
-        if (request !== latestRequest.current) return;
-        setProcesses(next);
-        setError(null);
-      },
-      (reason: unknown) => {
-        if (request !== latestRequest.current) return;
-        setError(String(reason));
-      },
-    );
-  }, [sort, limit]);
+  const refresh = useCallback(
+    () =>
+      latest(
+        listProcesses(sort, limit),
+        (next) => {
+          setProcesses(next);
+          setError(null);
+        },
+        (reason) => setError(String(reason)),
+      ),
+    [latest, sort, limit],
+  );
 
   useEffect(() => {
     void refresh();
