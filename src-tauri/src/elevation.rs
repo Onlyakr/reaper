@@ -315,12 +315,16 @@ mod tests {
         let mut child = Command::new(&binary).arg("60").spawn().unwrap();
         std::thread::sleep(Duration::from_millis(100));
         let stdout = run_shell(&shell_of(child.id(), my_uid(), GRACE));
-        let still_running = child.try_wait().unwrap().is_none();
+        // On CI macOS may kill the re-signed copy on its own (SIGKILL), so only check the
+        // script never sent its SIGTERM.
         let _ = child.kill();
-        let _ = child.wait();
+        let status = child.wait().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(stdout, CHANGED_MARKER);
-        assert!(still_running);
+        assert_ne!(
+            std::os::unix::process::ExitStatusExt::signal(&status),
+            Some(libc::SIGTERM)
+        );
     }
 
     #[test]
