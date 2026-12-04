@@ -61,7 +61,7 @@ export function Welcome({
             <h1 className="mt-4 text-welcome font-semibold text-fg">Welcome to Reaper</h1>
             <p className="mt-2 max-w-sm text-body text-pretty text-fg-muted">
               End what you don't need, from one place. Open it from the menu bar scythe or with{" "}
-              <ShortcutKeys keys={openKeys} />.
+              <ShortcutKeys keys={openKeys} inline />.
             </p>
             <ul className="mt-8 flex w-full flex-col gap-4 text-left">
               {TAB_GUIDE.map((tab) => (
@@ -147,7 +147,7 @@ export function Welcome({
             </SettingGroup>
             {/* The one box on this screen: the shortcut to try now. */}
             <p className="rounded-panel bg-raised p-4 text-center text-fg">
-              Try it: press <ShortcutKeys keys={openKeys} /> any time to open Reaper.
+              Try it: press <ShortcutKeys keys={openKeys} inline /> any time to open Reaper.
             </p>
           </div>
         </Step>

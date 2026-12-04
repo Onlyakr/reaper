@@ -83,10 +83,11 @@
 
 /* Type sizes stay variables (not inline) so the Text size setting can scale them all at once. */
 @theme {
+  /* Body and caption lead at about 1.5, so a wrapped sentence (with inline keycaps) breathes. */
   --text-caption: 12px;
-  --text-caption--line-height: 16px;
+  --text-caption--line-height: 18px;
   --text-body: 14px;
-  --text-body--line-height: 18px;
+  --text-body--line-height: 21px;
   --text-title: 16px;
   --text-title--line-height: 22px;
   --text-heading: 18px;
@@ -100,9 +101,9 @@
 /* Text size Large (Settings): body 16 px, every other size up with it. Layout sizes stay put. */
 :root[data-text-size="large"] {
   --text-caption: 13px;
-  --text-caption--line-height: 18px;
+  --text-caption--line-height: 20px;
   --text-body: 16px;
-  --text-body--line-height: 20px;
+  --text-body--line-height: 24px;
   --text-title: 18px;
   --text-title--line-height: 24px;
   --text-heading: 20px;

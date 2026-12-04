@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { commandFor, cursorAfterChange, moveCursor, sameKeys, type KeyPress } from "./keymap";
+import {
+  commandFor,
+  cursorAfterChange,
+  escapeStep,
+  moveCursor,
+  sameKeys,
+  type KeyPress,
+} from "./keymap";
 
 function press(key: string, extra: Partial<KeyPress> = {}): KeyPress {
   return {
@@ -21,6 +28,17 @@ describe("commandFor", () => {
     expect(commandFor(press("1", cmd))).toEqual({ kind: "tab", index: 0 });
     expect(commandFor(press("3", { ...cmd, focus: "text" }))).toEqual({ kind: "tab", index: 2 });
     expect(commandFor(press("4", cmd))).toBeNull();
+  });
+
+  test("no plain key ends anything: only ⌘⌫ and ⌥⌘⌫ do", () => {
+    const keys = ["Enter", " ", "Backspace", "Delete", "ArrowRight", "k", "q"];
+    const focuses = ["row", "other", "control", "text"] as const;
+    const ending = keys.flatMap((key) =>
+      focuses
+        .map((focus) => commandFor(press(key, { focus })))
+        .filter((command) => command?.kind === "end" || command?.kind === "forceEnd"),
+    );
+    expect(ending).toEqual([]);
   });
 
   test("⌘F focuses search and ⌘R refreshes", () => {
@@ -105,8 +123,8 @@ describe("commandFor", () => {
     expect(commandFor(press("/", { focus: "text" }))).toBeNull();
   });
 
-  test("Return on a row runs its main action; elsewhere it stays with the focused element", () => {
-    expect(commandFor(press("Enter", { focus: "row" }))).toEqual({ kind: "mainAction" });
+  test("Return on a row opens its actions menu, never ends it; elsewhere it stays with the focused element", () => {
+    expect(commandFor(press("Enter", { focus: "row" }))).toEqual({ kind: "moreActions" });
     expect(commandFor(press("Enter", { focus: "control" }))).toBeNull();
     expect(commandFor(press("Enter", { focus: "text" }))).toBeNull();
     expect(commandFor(press("Enter"))).toBeNull();
@@ -186,5 +204,36 @@ describe("sameKeys", () => {
     expect(sameKeys([1, 2], [1, 2])).toBe(true);
     expect(sameKeys([1, 2], [2, 1])).toBe(false);
     expect(sameKeys([1], [1, 2])).toBe(false);
+  });
+});
+
+describe("escapeStep", () => {
+  test("in the search: text is cleared, then focus leaves to the list", () => {
+    expect(escapeStep({ query: "node", inSearch: true, selected: 0 })).toBe("clearSearch");
+    expect(escapeStep({ query: "", inSearch: true, selected: 0 })).toBe("leaveSearch");
+  });
+
+  test("leaving the search comes before clearing the selection", () => {
+    expect(escapeStep({ query: "", inSearch: true, selected: 2 })).toBe("leaveSearch");
+    expect(escapeStep({ query: "", inSearch: false, selected: 2 })).toBe("clearSelection");
+  });
+
+  test("on the list: a search left behind is cleared first, then the selection, then idle", () => {
+    expect(escapeStep({ query: "node", inSearch: false, selected: 2 })).toBe("clearSearch");
+    expect(escapeStep({ query: "", inSearch: false, selected: 0 })).toBe("idle");
+  });
+
+  test("the full sequence from typing in the search", () => {
+    const steps = [];
+    let state = { query: "node", inSearch: true, selected: 1 };
+    for (;;) {
+      const step = escapeStep(state);
+      steps.push(step);
+      if (step === "idle") break;
+      if (step === "clearSearch") state = { ...state, query: "" };
+      if (step === "leaveSearch") state = { ...state, inSearch: false };
+      if (step === "clearSelection") state = { ...state, selected: 0 };
+    }
+    expect(steps).toEqual(["clearSearch", "leaveSearch", "clearSelection", "idle"]);
   });
 });

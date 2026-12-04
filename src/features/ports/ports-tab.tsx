@@ -14,7 +14,7 @@ import { useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-c
 import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { ListArea, ListError, ListMessage, Row, RowText } from "@/features/list/row";
 import { rowLabel } from "@/features/list/row-label";
-import { SearchField } from "@/features/list/search-field";
+import { SearchField, SearchRow } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { TabIntro } from "@/features/list/tab-intro";
 import type { ExitPhase } from "@/features/list/row-progress";
@@ -100,7 +100,7 @@ export function PortsTab() {
       >
         {TAB_INTRO.ports}
       </TabIntro>
-      <div className="flex shrink-0 gap-2 px-4 pb-4">
+      <SearchRow>
         <SearchField
           ref={searchRef}
           value={query}
@@ -111,7 +111,7 @@ export function PortsTab() {
         <Button variant="secondary" onClick={() => void refresh()}>
           Refresh
         </Button>
-      </div>
+      </SearchRow>
       {state.status === "failed" && (
         <ListError onRetry={() => void refresh()}>
           Could not list Listening Ports: {state.reason}
@@ -143,7 +143,7 @@ export function PortsTab() {
         )}
       </ListArea>
       <BulkKillControls bulk={bulk} />
-      <StatusBar selected={bulk.selected.size} action="Kill" />
+      <StatusBar />
       <ConfirmKill request={confirming} onCancel={cancel} onConfirm={kill} />
     </div>
   );

@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 
-import { useTabKeys } from "@/features/keyboard/use-keyboard";
+import { runEscape, useTabKeys } from "@/features/keyboard/use-keyboard";
 
 import { canSelectForKill, type BulkKill, type KillableRow } from "./use-bulk-kill";
 import type { KillRequest } from "./kill-confirm";
@@ -49,11 +49,13 @@ export function useKillTabKeys({
       }
     },
     refresh,
-    escape: () => {
-      if (query !== "") setQuery("");
-      else if (bulk.selected.size > 0) bulk.clear();
-      else return false;
-      return true;
-    },
+    escape: () =>
+      runEscape({
+        query,
+        setQuery,
+        search: searchRef.current,
+        selected: bulk.selected.size,
+        clearSelection: bulk.clear,
+      }),
   });
 }

@@ -228,8 +228,9 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 </p>
               ) : recorder.kind === "listening" ? (
                 <p className="text-caption text-fg-muted">
-                  Press a key with <ShortcutKeys keys={["⌘"]} />, <ShortcutKeys keys={["⌥"]} /> or{" "}
-                  <ShortcutKeys keys={["⌃"]} />. <ShortcutKeys keys="escape" /> to cancel.
+                  Press a key with <ShortcutKeys keys={["⌘"]} inline />,{" "}
+                  <ShortcutKeys keys={["⌥"]} inline /> or <ShortcutKeys keys={["⌃"]} inline />.{" "}
+                  <ShortcutKeys keys="escape" inline /> to cancel.
                 </p>
               ) : null
             }

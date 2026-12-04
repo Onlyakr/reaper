@@ -2,8 +2,8 @@ import { createContext, useContext, useEffect, useRef } from "react";
 
 import { copyPid } from "@/features/list/copy";
 
-import { commandFor, focusKindOf, type FocusKind } from "./keymap";
-import { activeRowElement, pressRowButton, rowPid } from "./use-row-cursor";
+import { commandFor, escapeStep, focusKindOf, type FocusKind } from "./keymap";
+import { activeRowElement, focusList, openRowMenu, rowPid } from "./use-row-cursor";
 
 /** What the active tab does for each key. */
 export interface TabKeys {
@@ -15,8 +15,41 @@ export interface TabKeys {
   end: () => void;
   forceEnd?: () => void;
   refresh: () => void;
-  /** Clears the search, then the selection. False when nothing was left to clear. */
+  /** One step of `runEscape`. False when nothing was left to do. */
   escape: () => boolean;
+}
+
+/**
+ * One Esc in a tab (see `escapeStep`): clears the search text, then leaves the search for the
+ * list, then clears the selection. False when nothing was left to do.
+ */
+export function runEscape({
+  query,
+  setQuery,
+  search,
+  selected,
+  clearSelection,
+}: {
+  query: string;
+  setQuery: (query: string) => void;
+  search: HTMLInputElement | null;
+  selected: number;
+  clearSelection: () => void;
+}): boolean {
+  const inSearch = search !== null && document.activeElement === search;
+  switch (escapeStep({ query, inSearch, selected })) {
+    case "clearSearch":
+      setQuery("");
+      return true;
+    case "leaveSearch":
+      focusList(search);
+      return true;
+    case "clearSelection":
+      clearSelection();
+      return true;
+    case "idle":
+      return false;
+  }
 }
 
 /** Holds the mounted tab's keys. Only the active tab is mounted. */
@@ -113,11 +146,8 @@ export function useKeyboard({
           return appKeys.onSettings();
         case "palette":
           return appKeys.onPalette();
-        case "mainAction":
-          pressRowButton(targetRow(focus), "main");
-          return;
         case "moreActions":
-          pressRowButton(targetRow(focus), "more");
+          openRowMenu(targetRow(focus));
           return;
         case "copyPid": {
           const pid = rowPid(targetRow(focus));

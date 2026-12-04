@@ -1,19 +1,20 @@
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 
-import { ClearIcon, Icon } from "@/components/icons";
 import { ShortcutKeys } from "@/components/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { activeRowElement } from "@/features/keyboard/use-row-cursor";
+import { MoreMenu, type MoreAction } from "@/features/list/row-actions";
 import { ACTION_BAR_MS, ACTION_BAR_RISE_PX } from "@/lib/motion";
 
 const HIDDEN = { opacity: 0, y: ACTION_BAR_RISE_PX };
 const SHOWN = { opacity: 1, y: 0 };
 
 /**
- * The bar under the list while rows are selected. Actions come from the tab. It slides up 8 px and
+ * The bar under the list while rows are selected: the count (said only here), Clear, a More menu
+ * for the rarer bulk actions, and the one primary action (`children`). It slides up 8 px and
  * fades in, and reverses on its way out (DESIGN.md Motion); while leaving it shows what it last
  * showed and takes no clicks or focus. It sits under the list, never over it.
  */
@@ -21,11 +22,13 @@ export function BulkActionBar({
   count,
   busy,
   onClear,
+  more = [],
   children,
 }: {
   count: number;
   busy: boolean;
   onClear: () => void;
+  more?: readonly MoreAction[];
   children: ReactNode;
 }) {
   const shown = count > 0 || busy;
@@ -50,6 +53,7 @@ export function BulkActionBar({
           count={count}
           busy={busy}
           onClear={onClear}
+          more={more}
           onFocusIn={() => {
             focusInside.current = true;
           }}
@@ -70,6 +74,7 @@ function Bar({
   count,
   busy,
   onClear,
+  more,
   onFocusIn,
   onFocusOut,
   children,
@@ -78,6 +83,7 @@ function Bar({
   count: number;
   busy: boolean;
   onClear: () => void;
+  more: readonly MoreAction[];
   onFocusIn: () => void;
   onFocusOut: () => void;
   children: ReactNode;
@@ -99,27 +105,22 @@ function Bar({
       aria-label="Selected rows"
       className="mx-4 mt-2 flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-panel bg-raised px-3 py-2"
     >
-      <span className="min-w-0 flex-1 truncate text-body text-fg-muted">{count} selected</span>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={onClear}
-              aria-label="Clear selection"
-              aria-keyshortcuts="Escape"
-            />
-          }
-        >
-          <Icon icon={ClearIcon} strokeWidth={1.8} />
-        </TooltipTrigger>
-        <TooltipContent>
-          Clear selection
-          <ShortcutKeys keys="escape" />
-        </TooltipContent>
-      </Tooltip>
+      <span className="min-w-0 flex-1 truncate text-body font-medium">{count} selected</span>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={busy}
+        onClick={onClear}
+        aria-label="Clear selection"
+        aria-keyshortcuts="Escape"
+        className="has-data-[slot=kbd-group]:pr-1.5"
+      >
+        Clear
+        <ShortcutKeys keys="escape" />
+      </Button>
+      {more.length > 0 && (
+        <MoreMenu label={`More actions for ${count} selected`} items={more} disabled={busy} />
+      )}
       {children}
     </motion.section>
   );

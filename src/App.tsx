@@ -46,9 +46,6 @@ interface TabView {
 
 const FIRST_VIEW: TabView = { tab: "apps", fade: false, at: Number.NEGATIVE_INFINITY };
 
-/** DESIGN.md: tooltips open after 600 ms. */
-const TOOLTIP_DELAY_MS = 600;
-
 export function App() {
   useShortcutFailure();
   const [settingsOpen, setSettingsOpen] = useSettingsOpen();
@@ -99,7 +96,7 @@ export function App() {
 
   return (
     <TabKeysContext value={tabKeys}>
-      <TooltipProvider delay={TOOLTIP_DELAY_MS}>
+      <TooltipProvider>
         {help.welcomeOpen && help.settings !== null ? (
           <Welcome
             settings={help.settings}

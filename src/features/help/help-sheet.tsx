@@ -31,12 +31,12 @@ function shortcuts(
     { keys: ["mod+1", "mod+3"], join: "to", does: "Switch tab" },
     { keys: [["↑", "↓"]], does: "Move between rows" },
     {
-      keys: ["enter", "mod+backspace"],
+      keys: ["enter", "mod+period", "right"],
       join: "or",
-      does: "Quit or Kill the row (Kill asks first)",
+      does: "Open the row's actions; Return again runs the first one",
     },
+    { keys: ["mod+backspace"], does: "Quit or Kill the row at once (Kill asks first)" },
     { keys: ["alt+mod+backspace"], does: "Force Quit" },
-    { keys: ["mod+period", "right"], join: "or", does: "Open the row's More menu" },
     { keys: ["space"], does: "Select a row" },
     { keys: ["mod+a"], does: "Select every row" },
     { keys: ["mod+c"], does: "Copy the row's PID" },
@@ -45,7 +45,7 @@ function shortcuts(
     { keys: [["?"], "mod+slash"], join: "or", does: "Help" },
     {
       keys: ["escape"],
-      does: "Close Commands, then clear the search, then the selection; in menu bar only mode, hide Reaper",
+      does: "Close Commands; in the search, clear it, then go back to the list; then clear the selection; in menu bar only mode, hide Reaper",
     },
   ];
 }

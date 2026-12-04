@@ -7,13 +7,13 @@ import { BulkActionBar, RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { APP, countOf, nameList } from "@/features/bulk/summarize-outcomes";
 import { useBulkEnd, type BulkTarget } from "@/features/bulk/use-bulk-end";
 import { useSelection } from "@/features/bulk/use-selection";
-import { useTabKeys } from "@/features/keyboard/use-keyboard";
+import { runEscape, useTabKeys } from "@/features/keyboard/use-keyboard";
 import { useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-cursor";
 import { copyPid } from "@/features/list/copy";
 import { ListArea, ListError, ListMessage, Row, RowText, SkeletonRows } from "@/features/list/row";
 import { RowActions } from "@/features/list/row-actions";
 import { rowLabel } from "@/features/list/row-label";
-import { SearchField } from "@/features/list/search-field";
+import { SearchField, SearchRow } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { StatusChip } from "@/features/list/status-chip";
 import { TabIntro } from "@/features/list/tab-intro";
@@ -28,6 +28,7 @@ import { filterApps } from "./filter-apps";
 import { useRunningApps } from "./use-running-apps";
 
 const FORCE_QUIT_RISK = "Closes it at once. Unsaved work is lost.";
+const QUIT_OTHERS_RISK = "Asks every App you did not select to quit; each can ask to save first.";
 
 const pidOf = (app: RunningApp) => app.pid;
 
@@ -134,12 +135,14 @@ export function AppsTab() {
         forceQuit(activeApp);
     },
     refresh,
-    escape: () => {
-      if (query !== "") setQuery("");
-      else if (selected.size > 0) clear();
-      else return false;
-      return true;
-    },
+    escape: () =>
+      runEscape({
+        query,
+        setQuery,
+        search: searchRef.current,
+        selected: selected.size,
+        clearSelection: clear,
+      }),
   });
 
   return (
@@ -156,7 +159,7 @@ export function AppsTab() {
       >
         {TAB_INTRO.apps}
       </TabIntro>
-      <div className="shrink-0 px-4 pb-4">
+      <SearchRow>
         <SearchField
           ref={searchRef}
           value={query}
@@ -164,7 +167,7 @@ export function AppsTab() {
           placeholder="Search Apps by name"
           label="Search Apps"
         />
-      </div>
+      </SearchRow>
       {error && <ListError onRetry={refresh}>Could not list Apps: {error}</ListError>}
       <ListArea>
         {showSkeleton && <SkeletonRows label="Loading Apps" icon />}
@@ -194,29 +197,27 @@ export function AppsTab() {
           </ul>
         )}
       </ListArea>
-      <BulkActionBar count={selected.size} busy={bulk.busy} onClear={clear}>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={bulk.busy || chosen.length === (apps ?? []).length}
-          onClick={quitOthers}
-        >
-          Quit all except selected
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={bulk.busy}
-          onClick={forceQuitSelected}
-          className="text-danger hover:text-danger"
-        >
-          Force Quit
-        </Button>
+      <BulkActionBar
+        count={selected.size}
+        busy={bulk.busy}
+        onClear={clear}
+        more={[
+          {
+            label: "Force Quit",
+            risk: "Closes them at once. Unsaved work is lost.",
+            keys: "alt+mod+backspace",
+            onSelect: forceQuitSelected,
+          },
+          ...(chosen.length < (apps ?? []).length
+            ? [{ label: "Quit all except selected", risk: QUIT_OTHERS_RISK, onSelect: quitOthers }]
+            : []),
+        ]}
+      >
         <Button size="sm" variant="end" disabled={bulk.busy} onClick={() => endAll(chosen, false)}>
           {bulk.busy ? "Quitting…" : `Quit ${countOf(chosen.length, APP)}`}
         </Button>
       </BulkActionBar>
-      <StatusBar selected={selected.size} action="Quit" />
+      <StatusBar />
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </div>
   );

@@ -79,9 +79,13 @@ export function RowText({
   );
 }
 
-/** The list area: the rows, or one sentence saying what would show. Space, not a line, sets it off. */
+/**
+ * The list area: the rows, or one sentence saying what would show. Space, not a line, sets it off.
+ * The scrollbar gutter is always kept (with "Always show scroll bars" on), so a list that starts
+ * to scroll, or a tab switch, does not shift the rows sideways.
+ */
 export function ListArea({ children }: { children: ReactNode }) {
-  return <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>;
+  return <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">{children}</div>;
 }
 
 export function ListMessage({ children }: { children: ReactNode }) {

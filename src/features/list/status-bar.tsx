@@ -23,19 +23,18 @@ function useDemoMode(): boolean {
 }
 
 /**
- * The bottom bar: what the keyboard can do now. Search, the main action and Commands; Help has
- * its own button in the header.
+ * The bottom bar: what the keyboard can do now. Search, the row's actions and Commands; Help has
+ * its own button in the header. The same on every tab, so switching tabs moves nothing, and it
+ * never repeats the selected count (the action bar says it).
  */
-export function StatusBar({ selected, action }: { selected: number; action: "Quit" | "Kill" }) {
+export function StatusBar() {
   const demo = useDemoMode();
   return (
     <footer className="flex h-9 shrink-0 items-center gap-4 px-4 text-caption text-fg-muted">
-      <span className="min-w-0 flex-1 truncate">
-        {selected > 0 ? `${selected} selected` : "↑ ↓ to move · Space to select"}
-      </span>
+      <span className="min-w-0 flex-1 truncate">↑ ↓ to move · Space to select</span>
       {demo && <StatusChip word="Demo" />}
       <Hint label="Search" keys={["/"]} />
-      <Hint label={action} keys="enter" />
+      <Hint label="Actions" keys="enter" />
       <Hint label="Commands" keys="mod+k" />
     </footer>
   );

@@ -7,7 +7,6 @@ export type KeyCommand =
   | { kind: "selectAll" }
   | { kind: "end" }
   | { kind: "forceEnd" }
-  | { kind: "mainAction" }
   | { kind: "moreActions" }
   | { kind: "copyPid" }
   | { kind: "refresh" }
@@ -70,11 +69,10 @@ export function commandFor(press: KeyPress): KeyCommand | null {
   if (key === "ArrowDown" && focus !== "control") return { kind: "move", by: 1 };
   if (key === "Escape") return { kind: "escape" };
   if (key === "/") return typing ? null : { kind: "focusSearch" };
-  // A focused button presses itself on Return and Space; a text field types them.
-  if (focus === "row") {
-    if (key === "Enter") return { kind: "mainAction" };
-    if (key === "ArrowRight") return { kind: "moreActions" };
-  }
+  // A focused button presses itself on Return and Space; a text field types them. Return on a row
+  // only opens its actions menu (main action first and highlighted), so one stray Return never ends
+  // anything; a second Return runs it.
+  if (focus === "row" && (key === "Enter" || key === "ArrowRight")) return { kind: "moreActions" };
   if (key === " " && (focus === "row" || focus === "other")) return { kind: "toggleSelect" };
   return null;
 }
@@ -136,4 +134,24 @@ export function cursorAfterChange<K>(
 
 export function sameKeys<K>(a: readonly K[], b: readonly K[]): boolean {
   return a.length === b.length && a.every((key, index) => key === b[index]);
+}
+
+/** What one Esc does in a tab, in order: clear the search text, leave the search, clear the selection. */
+export type EscapeStep = "clearSearch" | "leaveSearch" | "clearSelection" | "idle";
+
+export function escapeStep({
+  query,
+  inSearch,
+  selected,
+}: {
+  query: string;
+  /** Focus is in the tab's search field. */
+  inSearch: boolean;
+  selected: number;
+}): EscapeStep {
+  if (query !== "") return "clearSearch";
+  // An empty field gives focus back to the list, so ↑ ↓ and Return work at once.
+  if (inSearch) return "leaveSearch";
+  if (selected > 0) return "clearSelection";
+  return "idle";
 }

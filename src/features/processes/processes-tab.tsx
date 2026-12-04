@@ -13,7 +13,7 @@ import { useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-c
 import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { ListArea, ListError, ListMessage, Row, RowText, SkeletonRows } from "@/features/list/row";
 import { rowLabel } from "@/features/list/row-label";
-import { SearchField } from "@/features/list/search-field";
+import { SearchField, SearchRow } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { TabIntro } from "@/features/list/tab-intro";
 import type { ExitPhase } from "@/features/list/row-progress";
@@ -93,7 +93,7 @@ export function ProcessesTab() {
       <TabIntro title="Processes" count={count}>
         {TAB_INTRO.processes}
       </TabIntro>
-      <div className="flex shrink-0 gap-2 px-4 pb-2">
+      <SearchRow>
         <SearchField
           ref={searchRef}
           value={query}
@@ -101,11 +101,17 @@ export function ProcessesTab() {
           placeholder="Search by name or PID"
           label="Search Processes"
         />
+        <SegmentedControl
+          aria-label="Sort by"
+          value={sort}
+          onValueChange={setSort}
+          options={SORTS}
+          className="shrink-0"
+        />
         <Button variant="secondary" onClick={() => void refresh()}>
           Refresh
         </Button>
-      </div>
-      <SortControl value={sort} onChange={setSort} />
+      </SearchRow>
       {error !== null && (
         <ListError onRetry={() => void refresh()}>Could not list Processes: {error}</ListError>
       )}
@@ -137,30 +143,8 @@ export function ProcessesTab() {
         )}
       </ListArea>
       <BulkKillControls bulk={bulk} />
-      <StatusBar selected={bulk.selected.size} action="Kill" />
+      <StatusBar />
       <ConfirmKill request={confirming} onCancel={cancel} onConfirm={kill} />
-    </div>
-  );
-}
-
-function SortControl({
-  value,
-  onChange,
-}: {
-  value: ProcessSort;
-  onChange: (sort: ProcessSort) => void;
-}) {
-  return (
-    <div className="flex shrink-0 items-center gap-2 px-4 pb-4">
-      <span id="process-sort-label" className="text-caption text-fg-muted">
-        Sort by
-      </span>
-      <SegmentedControl
-        aria-labelledby="process-sort-label"
-        value={value}
-        onValueChange={onChange}
-        options={SORTS}
-      />
     </div>
   );
 }
