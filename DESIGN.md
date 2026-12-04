@@ -2,61 +2,118 @@
 
 ## Mood
 
-A quiet native utility, not a web page in a window. It should feel like part of macOS: calm, dense, fast. Think Activity Monitor's clarity with Raycast's speed. Color is for meaning only; the one loud color is red, and it means "this ends something".
+A calm, dark desktop tool that anyone can use on first sight. Think Activity Monitor's clarity, Raycast's speed, and a chrome-black finish. The UI is monochrome; colour is for meaning only. The one loud colour is red, and it means "this ends something".
+
+Two rules sit above everything else:
+
+1. **Say what things are.** Every screen says what it is for in one plain sentence, every action is a visible labelled button, and every status is a word, not only a colour. Nothing important hides behind hover.
+2. **Accessible by default.** Everything works with the keyboard and VoiceOver, text meets WCAG AA contrast, and Reaper follows the macOS accessibility settings.
 
 Build with the `apple-design`, `emil-design-eng` and `shadcn` skills. Add motion with `animate`.
 
 ## Window
 
-- One window, 420 × 560 default, min 360 × 420. Translucent sidebar material (Tauri `windowEffects`), overlay title bar with the traffic lights inset.
-- v3 menu bar mode: the same content in a popover-sized window under the tray icon, closes on blur.
-- Layout top to bottom: tabs (Apps, Ports, Processes), search field, list, action bar that appears when rows are selected.
+ADR 0003 records why the window is opaque and normal by default.
+
+- **A normal window**, shown in the Dock and the app switcher. 480 × 640 default, min 420 × 520, resizable. Overlay title bar with the traffic lights inset in the 48 px header row; the header is the drag region.
+- **Opaque Ink.** The window paints a solid colour: Ink `#111113` in dark, porcelain `#fafafa` in light. No vibrancy, no transparency, no CSS blur.
+- **Menu bar icon** (the scythe, a template image) is always there: click opens or focuses the window; its menu has Open Reaper, Settings…, Quit Reaper.
+- **Menu bar only mode** is an opt-in setting ("Show Reaper in the menu bar only"): no Dock icon, and the window opens under the tray icon as a popover that hides on blur.
+- **⌥⌘K** opens Reaper and gives it keyboard focus in either mode; pressing it again hides it.
+- Opening the window always activates Reaper, so the next key press goes to Reaper, never to the App behind it.
+
+Layout top to bottom:
+
+1. **Header** (48 px): traffic lights, the tabs (icon and name: Apps, Ports, Processes), then Help (`?`) and Settings (gear) buttons.
+2. **Tab intro**: the tab's name with a count ("Apps · 8 open") and one sentence saying what the tab is for and what its main action does.
+3. **Search field** with its shortcut chip.
+4. **List**.
+5. **Action bar**, shown while rows are selected ("2 selected", Clear, the bulk action).
+6. **Status bar** (34 px): what the keyboard can do now ("↑ ↓ to move · Space to select") and key chips for the main actions and Help.
 
 ## Tokens
 
-Defined once as CSS variables in Tailwind v4 `@theme`, with dark values under `prefers-color-scheme: dark`.
+Defined once as CSS variables in Tailwind v4 `@theme`, with light values under `prefers-color-scheme: light`. Dark is the reference; light is the same structure with the light column.
 
-| Token                            | Light / Dark                      | Use                              |
-| -------------------------------- | --------------------------------- | -------------------------------- |
-| `--font-sans`                    | `-apple-system`, SF Pro           | All text                         |
-| `--font-mono`                    | `ui-monospace`, SF Mono           | PIDs, ports                      |
-| text sizes                       | 11 / 13 / 15 px                   | caption / body (default) / title |
-| `--color-bg`                     | transparent over window material  | Window                           |
-| `--color-surface`                | `#ffffff99` / `#1e1e1e99`         | Lists, fields                    |
-| `--color-fg`, `--color-fg-muted` | system label / secondary label    | Text                             |
-| `--color-accent`                 | CSS `AccentColor` (user's accent) | Focus, selection, primary action |
-| `--color-danger`                 | `#ff3b30` / `#ff453a`             | Kill, Force Quit, failure        |
-| `--color-warning`                | `#ff9500` / `#ff9f0a`             | Needs Elevation                  |
-| `--color-border`                 | `#0000001a` / `#ffffff1a`         | Separators                       |
-| spacing                          | 4 px grid                         | Row padding 8 × 12               |
-| row height                       | 36 px (App rows 40 px with icon)  | Lists                            |
-| radius                           | 6 px controls, 10 px panels       |                                  |
+| Token               | Dark / Light                                        | Use                                        |
+| ------------------- | --------------------------------------------------- | ------------------------------------------ |
+| `--font-sans`       | `-apple-system`, SF Pro                             | All text                                   |
+| `--font-mono`       | `ui-monospace`, SF Mono                             | PIDs, ports, numbers                       |
+| text sizes          | 12 / 14 / 16 / 20 px                                | caption / body (default) / title / welcome |
+| `--color-bg`        | `#111113` / `#fafafa`                               | Window (opaque)                            |
+| `--color-raised`    | white 5% / black 4% over bg                         | Wells: search field, cards in Help         |
+| `--color-fg`        | `#f5f5f5` / `#0f0f0f`                               | Primary text: names, titles                |
+| `--color-fg-muted`  | `#a8a8a8` / `#565656`                               | Secondary: descriptions, PIDs, metadata    |
+| `--color-fg-subtle` | `#8a8a8a` / `#6b6b6b`                               | Hints and disabled only, never a fact      |
+| `--color-hover`     | white 7% / black 5%                                 | Row and control hover                      |
+| `--color-danger`    | `#ff453a` / `#ff3b30`                               | Kill, Force Quit, failure                  |
+| `--color-warning`   | `#ff9f0a` / `#c76a00`                               | Needs Elevation                            |
+| `--color-success`   | `#30d158` / `#1f9d45`                               | Status dot: running, In front              |
+| `--color-border`    | white 11% / black 12%                               | Hairlines, always 1 px                     |
+| `--color-ring`      | `#e5e5e5` / `#111113`                               | Keyboard focus ring, 2 px                  |
+| spacing             | 4 px grid, 16 px side gutter                        |                                            |
+| row height          | 52 px (icon 30 px)                                  | Every list                                 |
+| control height      | 30 px (compact 26 px inside rows)                   | Buttons, fields, tabs                      |
+| radius              | 7 px controls, 10 px cards and menus, 12 px dialogs |                                            |
+
+Contrast is a test, not a guess: a Vitest test computes the ratios from the token values and fails if `fg` or `fg-muted` falls under 4.5:1 or `fg-subtle` under 3:1 on `bg`, in both themes. No text under 12 px.
+
+## Materials
+
+The controls you touch have a little shine; nothing else does. Defined once as utilities in `src/index.css` and used only through the shadcn primitives, never on a screen directly.
+
+| Utility        | For                                                                                         | Look                                                               |
+| -------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `chrome-plate` | The selected tab, a selected row, secondary buttons                                         | White 14% to 4% gradient, a 1 px light top line and a hairline rim |
+| `chrome-fill`  | The primary button (Get started, Save)                                                      | Silver in dark, graphite in light, dark ink text                   |
+| `chrome-led`   | The button that ends things (Kill, Force Quit, Quit N Apps in a confirm and the action bar) | Metallic red, white label at 4.5:1, a soft red glow                |
+| `keycap`       | Shortcut chips (`Kbd`)                                                                      | A small glass key: light top edge, dark bottom edge                |
+
+Panels, rows, menus, dialogs and toasts stay flat. Increase Contrast gives every material a solid 1 px edge.
 
 ## Components
 
-shadcn/ui on Base UI, added through its CLI: Tabs, Input (search), Button, Checkbox, AlertDialog (confirm Kill and Force Quit), Tooltip, Sonner (outcomes), Kbd. Icons: Hugeicons, imported in one icons file. App icons come from the system.
+shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, AlertDialog, DropdownMenu (the row's More menu), Tooltip, Sonner, Kbd, Switch, Slider. Icons: Hugeicons, imported in one icons file. App icons come from the system.
+
+- Shortcuts are printed only through one `ShortcutKeys` component that draws `Kbd` chips, so a shortcut looks the same everywhere.
+- Tooltips open after 600 ms, name the action and show its shortcut. A tooltip is never the only place a fact lives.
 
 ## Rows and states
 
-- **Row**: icon or monogram, name, secondary line (PID, port, user, CPU, memory in mono), action button on hover and focus.
-- **Foreign Process**: warning shield icon; the action reads "Kill as admin…".
-- **Protected Process**: dimmed, lock icon, no action, tooltip with the reason.
+- **Row** (52 px): icon or monogram, name, a secondary line (status chip, then PID, port, user, CPU or memory in mono), then the actions, **always visible**: the main action as a labelled compact button (Quit, Kill, Kill as admin…) and a More button (⋯) for the rarer ones (Force Quit, Copy PID). Risky actions in More say what happens ("Closes it at once. Unsaved work is lost.").
+- **Status chips**: a word with a small dot: In front, Hidden (Apps); Yours, Needs admin password, Protected (Ports and Processes). The colour is on the dot only, never on the word.
+- **Foreign Process**: chip "Needs admin password"; the action reads "Kill as admin…".
+- **Protected Process**: dimmed, lock icon, chip "Protected", no action; its tooltip and VoiceOver label give the reason ("launchd: macOS needs it to run").
 - **Loading**: skeleton rows, only if the load takes over 150 ms.
-- **Empty**: one line ("No listening ports"), no illustration.
-- **Error**: inline banner above the list with a Retry button.
-- **Outcome**: a toast per action; bulk actions get one summary toast.
+- **Empty**: one sentence that also says what would show here ("Nothing is listening on a port. Start a dev server and it shows up here."), no illustration.
+- **Error**: an inline banner above the list that says what happened, with a Retry button.
+- **Outcome**: a toast when the result is not already visible (a failure, a refusal, a bulk summary). A row that disappears is its own confirmation, so a single successful Quit or Kill does not toast.
+
+## Help and first run
+
+- **Welcome** (onboarding): shown once on first launch, two steps. Step 1: what Reaper is, one card per tab with a real-life sentence, how to open Reaper (the menu bar scythe, ⌥⌘K), and the safety promise. Step 2: Launch at login, Menu bar only, and a "try ⌥⌘K" hint. Done is remembered in Settings; Help can show it again.
+- **Help** (`?` button, or `?` / ⌘/ key): a sheet with what each tab does, what Own, Foreign and Protected mean, and the full shortcut table.
+
+## Accessibility
+
+- **Keyboard**: every action works without a mouse; a visible 2 px focus ring; focus order follows the layout; dialogs trap focus and return it.
+- **VoiceOver**: every control has an accessible name that includes its target ("Quit Discord", "Kill node, PID 4821"); lists are lists; tabs are tabs; status chips are read as text; outcomes are announced through a polite live region.
+- **macOS settings**: Reduce Motion turns motion off; Increase Contrast strengthens hairlines, text tiers and material edges; Reduce Transparency changes nothing because the window is already opaque.
+- **Text size**: Settings offers Default and Large (body 14 px or 16 px, everything scales with it).
+- **Hit areas**: at least 28 × 28 px for every control, even compact ones.
+- **Never colour alone**: every status has a word or an icon.
 
 ## Keyboard
 
-`⌘1` to `⌘3` tabs, `⌘F` search, `↑` `↓` move, `Space` select, `⌘⌫` Quit or Kill, `⌥⌘⌫` Force Quit, `⌘R` refresh, `Esc` clear search or close the popover. Every action is reachable without a mouse, with a visible focus ring.
+`⌘1` to `⌘3` tabs, `⌘F` search, `↑` `↓` move, `Space` select, `⌘⌫` Quit or Kill, `⌥⌘⌫` Force Quit, `⌘R` refresh, `⌘,` Settings, `?` Help, `Esc` clears the search, then the selection, then closes the popover in Menu bar only mode. In a confirm, focus starts on Cancel and Return presses the focused button.
 
 ## Motion
 
-Short and functional. A row that ends fades and collapses in 150 ms; tab content cross-fades in 120 ms. No motion on keyboard selection. Respect Reduce Motion.
+Short and functional, 100 to 150 ms ease-out. A row that ends fades and collapses in 150 ms; tab content cross-fades in 120 ms; floating surfaces fade and scale from 0.98. Rows highlight instantly. No motion on keyboard selection. Respect Reduce Motion.
 
 ## Copy
 
-Use the verbs in CONTEXT.md: Quit for Apps, Kill for Processes. Sentence case, no exclamation marks. Errors say what happened and what to do: "Could not kill node (PID 4821): permission denied. Try Kill as admin."
+Use the verbs in CONTEXT.md: Quit for Apps, Kill for Processes. Sentence case, no exclamation marks, plain words a non-developer understands; a technical word (port, PID, SIGKILL) gets a plain explanation next to it the first time it appears on a screen. Errors say what happened and what to do: "Could not kill node (PID 4821): permission denied. Try Kill as admin." UI language is English.
 
 ## Brand mark
 
@@ -64,11 +121,11 @@ A left-facing scythe, one color, on a 24 px grid. Files in `design/brand/`; `mar
 
 | File                                            | Use                                                                                      |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `mark.svg`                                      | In-app, favicon, docs. Uses `currentColor`                                               |
+| `mark.svg`                                      | In-app (Welcome, Help), favicon, docs. Uses `currentColor`                               |
 | `app-icon.svg`, `app-icon-1024.png`             | App icon: white mark on the Ink squircle. Source for `tauri icon`                        |
 | `menubarTemplate.png`, `menubarTemplate@2x.png` | Menu bar (18 and 36 px). Black on transparent; set as a template image so macOS tints it |
 | `lockup.svg`                                    | Mark with the "reaper" wordmark, for README and releases                                 |
 
-- Ink (solid `#111113`, no gradient) is the brand background; Ember red stays for Kill, never behind the mark in the app icon.
+- Ink (solid `#111113`, no gradient) is the brand background and the window colour; Ember red stays for ending things, never behind the mark in the app icon.
 - Do not add grips, outlines, gradients or a second color to the mark.
 - Regenerate PNGs with `resvg` after editing an SVG.
