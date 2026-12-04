@@ -1,10 +1,11 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
@@ -66,7 +67,7 @@ impl Settings {
     /// Reads settings from JSON. A file Reaper cannot use falls back field by field to the
     /// defaults, so one bad value does not reset the rest.
     pub fn from_json(text: &str) -> Self {
-        let mut settings: Self = serde_json::from_str(text).unwrap_or_default();
+        let mut settings = read_known_fields(text);
         if shortcut::parse(&settings.shortcut).is_err() {
             settings.shortcut = shortcut::DEFAULT_SHORTCUT.to_owned();
         }
@@ -82,6 +83,28 @@ impl Settings {
     pub fn grace_period(&self) -> Duration {
         Duration::from_secs(u64::from(self.grace_period_secs))
     }
+}
+
+/// Serde rejects the whole file when one field has the wrong type (`"gracePeriodSecs": 300`
+/// overflows a u8), so each saved field is laid over the defaults on its own and kept only if
+/// the result still reads as Settings.
+fn read_known_fields(text: &str) -> Settings {
+    let Ok(Value::Object(saved)) = serde_json::from_str::<Value>(text) else {
+        return Settings::default();
+    };
+    let Ok(Value::Object(mut merged)) = serde_json::to_value(Settings::default()) else {
+        return Settings::default();
+    };
+    for (key, value) in saved {
+        let Some(default) = merged.get(&key).cloned() else {
+            continue;
+        };
+        merged.insert(key.clone(), value);
+        if serde_json::from_value::<Settings>(Value::Object(merged.clone())).is_err() {
+            merged.insert(key, default);
+        }
+    }
+    serde_json::from_value(Value::Object(merged)).unwrap_or_default()
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -131,20 +154,23 @@ impl SettingsStore {
         }
     }
 
-    pub fn get(&self) -> Settings {
-        self.current
-            .lock()
-            .map(|settings| settings.clone())
-            .unwrap_or_default()
+    /// A poisoned lock still holds the last saved settings, which beat the defaults.
+    fn lock(&self) -> MutexGuard<'_, Settings> {
+        self.current.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub fn get(&self) -> Settings {
+        self.lock().clone()
+    }
+
+    /// Holds the lock through the save: the update check thread and the UI's commands write
+    /// at the same time, and each must start from the other's result, not a stale copy.
     fn update(&self, change: impl FnOnce(&mut Settings)) -> Result<(), SettingsError> {
-        let mut next = self.get();
+        let mut current = self.lock();
+        let mut next = current.clone();
         change(&mut next);
         save(&self.path, &next)?;
-        if let Ok(mut current) = self.current.lock() {
-            *current = next;
-        }
+        *current = next;
         Ok(())
     }
 
@@ -411,6 +437,50 @@ mod tests {
             Settings::from_json(r#"{"gracePeriodSecs":11}"#).grace_period_secs,
             3
         );
+    }
+
+    #[test]
+    fn a_value_of_the_wrong_type_resets_only_its_own_field() {
+        let settings = Settings::from_json(
+            r#"{"shortcut":"control+alt+KeyR","gracePeriodSecs":300,"menuBarOnly":"yes",
+                "welcomeDone":true,"lastUpdateCheck":-5,"textSize":"large"}"#,
+        );
+        assert_eq!(settings.shortcut, "control+alt+KeyR");
+        assert_eq!(settings.grace_period_secs, 3);
+        assert!(!settings.menu_bar_only);
+        assert!(settings.welcome_done);
+        assert_eq!(settings.last_update_check, None);
+        assert_eq!(settings.text_size, TextSize::Large);
+    }
+
+    #[test]
+    fn ignores_unknown_fields_and_non_objects() {
+        let settings = Settings::from_json(r#"{"welcomeDone":true,"fromTheFuture":[1]}"#);
+        assert!(settings.welcome_done);
+        assert_eq!(Settings::from_json("[]"), Settings::default());
+        assert_eq!(Settings::from_json("null"), Settings::default());
+    }
+
+    #[test]
+    fn concurrent_updates_never_undo_each_other() {
+        let path = temp_path("concurrent");
+        let store = SettingsStore::load(path.clone());
+        let count_up = |settings: &mut Settings| {
+            settings.last_update_check = Some(settings.last_update_check.unwrap_or(0) + 1);
+        };
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    for _ in 0..50 {
+                        store.update(count_up).unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(store.get().last_update_check, Some(200));
+        let reloaded = SettingsStore::load(path.clone());
+        assert_eq!(reloaded.get().last_update_check, Some(200));
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]
