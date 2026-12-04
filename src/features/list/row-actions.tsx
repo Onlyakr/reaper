@@ -24,6 +24,8 @@ import {
 /** The labelled button a row always shows: Quit, Kill or Kill as admin…. */
 export interface MainAction {
   label: string;
+  /** Shown instead of `label` in a narrow list (`narrow-list`); menus keep `label`. */
+  shortLabel?: string;
   busyLabel: string;
   /** Includes the Target, so VoiceOver says what it ends: "Quit Discord". */
   accessibleName: string;
@@ -43,9 +45,8 @@ export interface MoreAction {
   keys?: string;
 }
 
-/** Return on the row, or on the button itself. ⌘⌫ also works (Help lists both). */
-const MAIN_KEYS = "enter";
-const MORE_KEYS = "mod+period";
+/** ⌘⌫ runs the main action at once; Return on the row opens the menu with it highlighted. */
+const MAIN_KEYS = "mod+backspace";
 
 /**
  * A row's actions, always visible: the main action and a More menu. While the main action runs
@@ -111,19 +112,30 @@ function IdleActions({
               variant="secondary"
               onClick={main.onClick}
               aria-label={main.accessibleName}
-              aria-keyshortcuts="Enter Meta+Backspace"
+              aria-keyshortcuts="Meta+Backspace"
               data-row-action="main"
             />
           }
         >
-          {main.label}
+          {main.shortLabel === undefined ? (
+            main.label
+          ) : (
+            <>
+              <span className="narrow-list:hidden">{main.label}</span>
+              <span className="hidden narrow-list:inline">{main.shortLabel}</span>
+            </>
+          )}
         </TooltipTrigger>
         <TooltipContent>
           {main.accessibleName}
           <ShortcutKeys keys={MAIN_KEYS} />
         </TooltipContent>
       </Tooltip>
-      <MoreMenu target={target} items={more} />
+      <MoreMenu
+        label={`Actions for ${target}`}
+        items={[{ label: main.label, keys: MAIN_KEYS, onSelect: main.onClick }, ...more]}
+        rowMenu
+      />
     </>
   );
 }
@@ -139,7 +151,23 @@ function EndProgress({ progress, label }: { progress: RowProgress; label: string
   );
 }
 
-function MoreMenu({ target, items }: { target: string; items: readonly MoreAction[] }) {
+/**
+ * The More (⋯) menu. On a row it lists the main action first, so Return on the row opens it with
+ * that action highlighted (`rowMenu` marks it for `openRowMenu`); in the action bar it holds the
+ * rarer bulk actions. A risky item says what happens.
+ */
+export function MoreMenu({
+  label,
+  items,
+  rowMenu = false,
+  disabled = false,
+}: {
+  /** The accessible name, with the Target: "Actions for Discord". */
+  label: string;
+  items: readonly MoreAction[];
+  rowMenu?: boolean;
+  disabled?: boolean;
+}) {
   return (
     <DropdownMenu>
       <Tooltip>
@@ -150,9 +178,10 @@ function MoreMenu({ target, items }: { target: string; items: readonly MoreActio
                 <Button
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={`More actions for ${target}`}
-                  aria-keyshortcuts="Meta+. ArrowRight"
-                  data-row-action="more"
+                  disabled={disabled}
+                  aria-label={label}
+                  aria-keyshortcuts={rowMenu ? "Enter Meta+. ArrowRight" : undefined}
+                  data-row-action={rowMenu ? "more" : undefined}
                 />
               }
             />
@@ -161,11 +190,11 @@ function MoreMenu({ target, items }: { target: string; items: readonly MoreActio
           <Icon icon={MoreIcon} strokeWidth={2} />
         </TooltipTrigger>
         <TooltipContent>
-          More: {items.map((item) => item.label).join(", ")}
-          <ShortcutKeys keys={MORE_KEYS} />
+          {rowMenu ? "Actions" : "More"}: {items.map((item) => item.label).join(", ")}
+          {rowMenu && <ShortcutKeys keys="enter" />}
         </TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent align="end" className="w-64">
         {items.map((item) => (
           <DropdownMenuItem
             key={item.label}

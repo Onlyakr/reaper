@@ -24,11 +24,12 @@ export function Welcome({
 }) {
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
   const openKeys = settings.shortcut.shortcut;
 
-  // Take focus on open, so VoiceOver starts at the Welcome and keys never reach the tabs behind.
-  useEffect(() => rootRef.current?.focus(), []);
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  // Take focus on open, so keys never reach the tabs behind and Return goes to the next step. The
+  // button sits in the named region, so VoiceOver still says "Welcome to Reaper" first.
+  useEffect(() => primaryRef.current?.focus(), []);
 
   const apply = (change: Promise<Settings>) =>
     void change.then(
@@ -41,7 +42,6 @@ export function Welcome({
 
   return (
     <div
-      ref={rootRef}
       tabIndex={-1}
       role="region"
       aria-label="Welcome to Reaper"
@@ -53,6 +53,7 @@ export function Welcome({
         onStepChange={setStep}
         onComplete={onDone}
         completeLabel="Get started"
+        primaryRef={primaryRef}
         className="flex-1"
       >
         <Step title="What Reaper does">
@@ -61,7 +62,7 @@ export function Welcome({
             <h1 className="mt-4 text-welcome font-semibold text-fg">Welcome to Reaper</h1>
             <p className="mt-2 max-w-sm text-body text-pretty text-fg-muted">
               End what you don't need, from one place. Open it from the menu bar scythe or with{" "}
-              <ShortcutKeys keys={openKeys} />.
+              <ShortcutKeys keys={openKeys} inline />.
             </p>
             <ul className="mt-8 flex w-full flex-col gap-4 text-left">
               {TAB_GUIDE.map((tab) => (
@@ -147,7 +148,7 @@ export function Welcome({
             </SettingGroup>
             {/* The one box on this screen: the shortcut to try now. */}
             <p className="rounded-panel bg-raised p-4 text-center text-fg">
-              Try it: press <ShortcutKeys keys={openKeys} /> any time to open Reaper.
+              Try it: press <ShortcutKeys keys={openKeys} inline /> any time to open Reaper.
             </p>
           </div>
         </Step>

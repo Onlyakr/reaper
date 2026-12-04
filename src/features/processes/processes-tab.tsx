@@ -1,6 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { RollingNumber } from "@/components/rolling-number";
 import { Button } from "@/components/ui/button";
+import { ChevronDownIcon, Icon } from "@/components/icons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ConfirmKill } from "@/features/kill/kill-confirm";
 import { ACCESS_WORD } from "@/features/kill/access-word";
@@ -13,7 +21,7 @@ import { useRowCursor, type RowCursorProps } from "@/features/keyboard/use-row-c
 import { RowCheckbox } from "@/features/bulk/bulk-action-bar";
 import { ListArea, ListError, ListMessage, Row, RowText, SkeletonRows } from "@/features/list/row";
 import { rowLabel } from "@/features/list/row-label";
-import { SearchField } from "@/features/list/search-field";
+import { SearchField, SearchRow } from "@/features/list/search-field";
 import { StatusBar } from "@/features/list/status-bar";
 import { TabIntro } from "@/features/list/tab-intro";
 import type { ExitPhase } from "@/features/list/row-progress";
@@ -93,7 +101,7 @@ export function ProcessesTab() {
       <TabIntro title="Processes" count={count}>
         {TAB_INTRO.processes}
       </TabIntro>
-      <div className="flex shrink-0 gap-2 px-4 pb-2">
+      <SearchRow>
         <SearchField
           ref={searchRef}
           value={query}
@@ -101,11 +109,18 @@ export function ProcessesTab() {
           placeholder="Search by name or PID"
           label="Search Processes"
         />
+        <SegmentedControl
+          aria-label="Sort by"
+          value={sort}
+          onValueChange={setSort}
+          options={SORTS}
+          className="shrink-0 narrow-search:hidden"
+        />
+        <SortMenu value={sort} onValueChange={setSort} />
         <Button variant="secondary" onClick={() => void refresh()}>
           Refresh
         </Button>
-      </div>
-      <SortControl value={sort} onChange={setSort} />
+      </SearchRow>
       {error !== null && (
         <ListError onRetry={() => void refresh()}>Could not list Processes: {error}</ListError>
       )}
@@ -137,31 +152,48 @@ export function ProcessesTab() {
         )}
       </ListArea>
       <BulkKillControls bulk={bulk} />
-      <StatusBar selected={bulk.selected.size} action="Kill" />
+      <StatusBar />
       <ConfirmKill request={confirming} onCancel={cancel} onConfirm={kill} />
     </div>
   );
 }
 
-function SortControl({
+/** The sort as a button and menu, in place of the segmented control in a narrow search row. */
+function SortMenu({
   value,
-  onChange,
+  onValueChange,
 }: {
   value: ProcessSort;
-  onChange: (sort: ProcessSort) => void;
+  onValueChange: (sort: ProcessSort) => void;
 }) {
+  const current = SORTS.find((option) => option.value === value)?.label ?? value;
   return (
-    <div className="flex shrink-0 items-center gap-2 px-4 pb-4">
-      <span id="process-sort-label" className="text-caption text-fg-muted">
-        Sort by
-      </span>
-      <SegmentedControl
-        aria-labelledby="process-sort-label"
-        value={value}
-        onValueChange={onChange}
-        options={SORTS}
-      />
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="secondary"
+            aria-label={`Sort by ${current}`}
+            className="hidden shrink-0 narrow-search:inline-flex"
+          />
+        }
+      >
+        {current}
+        <Icon icon={ChevronDownIcon} strokeWidth={2} data-icon="inline-end" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(next: ProcessSort) => onValueChange(next)}
+        >
+          {SORTS.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -214,9 +246,8 @@ function ProcessRow({
       />
       <RowText name={process.name} dimmed={isProtected}>
         <AccessChip access={process.access} />
-        <span className="truncate">
-          PID {process.pid} · {user}
-        </span>
+        <span className="shrink-0">PID {process.pid}</span>
+        <span className="min-w-0 truncate @max-[15em]:hidden">· {user}</span>
       </RowText>
       <div className="flex w-16 shrink-0 flex-col in-data-[text-size=large]:w-18 items-end gap-1 font-mono text-caption leading-tight tabular-nums">
         <span className={isProtected ? "text-fg-muted" : ""}>

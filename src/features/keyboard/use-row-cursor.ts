@@ -14,20 +14,61 @@ const ROW = "[data-row]";
 
 /** The row that takes focus back when the element it came from is gone (see ConfirmDialog). */
 export function activeRowElement(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`${ROW}[tabindex="0"]`);
+  // A tab panel on its way out stays in the page for a moment, inert; its row is not the one.
+  const rows = document.querySelectorAll<HTMLElement>(`${ROW}[tabindex="0"]`);
+  return [...rows].find((row) => row.closest("[hidden], [inert]") === null) ?? null;
 }
 
-/** A row's buttons, marked by `RowActions`. A Protected row has neither. */
-export type RowButton = "main" | "more";
+/** Leaves a field for the list: focus goes to the active row (or the first), else just away. */
+export function focusList(from: HTMLElement | null) {
+  const row = activeRowElement();
+  if (row) row.focus({ preventScroll: true });
+  else from?.blur();
+}
 
 /**
- * Presses a row's button the way a click does, so a key takes the very same path: Quit runs,
- * Kill and Kill as admin open their confirm, More opens its menu. False when the row has none.
+ * After a tab switch from the keyboard: focus goes to the shown list's active row, so ↑ ↓ and
+ * VoiceOver go on from there. A tab loads its rows after it mounts, so this waits for the first
+ * row (up to `waitMs`), then falls back to `fallback`. It never takes focus the user has since
+ * moved. Returns a cancel.
  */
-export function pressRowButton(row: Element | null, which: RowButton): boolean {
-  const button = row?.querySelector<HTMLButtonElement>(`[data-row-action='${which}']`);
+export function focusListWhenReady(fallback: HTMLElement | null, waitMs = 1500): () => void {
+  const start = document.activeElement;
+  const untouched = () => {
+    const now = document.activeElement;
+    return now === null || now === document.body || now === start;
+  };
+  const tryRow = () => {
+    const row = activeRowElement();
+    if (row === null) return false;
+    if (untouched()) row.focus({ preventScroll: true });
+    return true;
+  };
+  if (tryRow()) return () => {};
+  const observer = new MutationObserver(() => {
+    if (tryRow()) stop();
+  });
+  const timer = window.setTimeout(() => {
+    stop();
+    if (untouched()) fallback?.focus();
+  }, waitMs);
+  const stop = () => {
+    observer.disconnect();
+    window.clearTimeout(timer);
+  };
+  observer.observe(document.body, { childList: true, subtree: true });
+  return stop;
+}
+
+/**
+ * Opens a row's actions menu (marked by `RowActions`) the way a keyboard press does, so its first
+ * item, the main action, is highlighted and Return runs it. False when the row has none (Protected).
+ */
+export function openRowMenu(row: Element | null): boolean {
+  const button = row?.querySelector<HTMLButtonElement>("[data-row-action='more']");
   if (!button || button.disabled) return false;
-  if (which === "more") button.focus();
+  button.focus();
+  // A click with no pointer (detail 0) counts as a keyboard open in Base UI's Menu.
   button.click();
   return true;
 }
@@ -79,7 +120,8 @@ export function useRowCursor<K extends string | number>(keys: readonly K[]) {
   });
 
   const listProps = {
-    className: "outline-none",
+    // A container, so rows can give up width when the list is narrow (`narrow-list`).
+    className: "outline-none @container/list",
     onFocus: () => {
       focusInside.current = true;
     },

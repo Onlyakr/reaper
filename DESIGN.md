@@ -25,11 +25,13 @@ ADR 0003 records why the window is opaque and normal by default.
 Layout top to bottom:
 
 1. **Header** (48 px): traffic lights, the tabs (icon and name: Apps, Ports, Processes), then Help (`?`) and Settings (gear) buttons.
-2. **Tab intro**: the tab's name with a count ("Apps · 8 open") and one short sentence saying what the tab is for or what its main action does.
-3. **Search field** with its shortcut chip.
-4. **List**.
-5. **Action bar**, shown while rows are selected ("2 selected", Clear, the bulk action).
-6. **Status bar** (36 px, no rule above it): what the keyboard can do now ("↑ ↓ to move · Space to select", or the selected count) and three key hints: Search `/`, Quit or Kill `↩`, Commands `⌘K`. Help has its own header button.
+2. **Tab intro**: the tab's name with a count ("Apps · 8 open") and one short sentence saying what the tab is for or what its main action does. The sentence block is always two lines tall (clamped at two), so every tab's intro has the same height.
+3. **Search row** (30 px): the search field with its `/` chip (⌘F works too), which turns into a small Clear search button (tooltip with `Esc`) in the same slot while there is text; WebKit's own clear button is hidden, then the tab's own controls on the same line (Processes: the sort control; Ports and Processes: Refresh).
+4. **List**, with a stable scrollbar gutter.
+5. **Action bar**, shown while rows are selected: "2 selected", Clear (labelled, with its Esc keycap), a More (⋯) menu for the rarer bulk actions with their risk text (Force Quit, Quit all except selected), and one primary LED button ("Quit 2 Apps", "Kill 3 Processes"). The count is said only here. No bare red text buttons.
+6. **Status bar** (36 px, no rule above it): what the keyboard can do now ("↑ ↓ to move · Space to select", shown whole or not at all, when the key hints leave room) and three key hints: Search `/`, Actions `↩`, Commands `⌘K`. It is the same on every tab and never repeats the selected count. Help has its own header button.
+
+Header, intro, search row, list and status bar start at the same positions on all three tabs; switching tabs moves nothing (a static test in `src/features/list/tab-frame.test.ts` checks the shared frame).
 
 ## Layout and hierarchy
 
@@ -69,6 +71,8 @@ Section titles are sentence case, never uppercase or letter-spaced.
 **Copy under a title**: one short sentence at most. Keep the sentences that say what a tab is for or what a risky action does; cut the rest.
 
 - **Shortcut chips**: one keycap per key, 4 px apart, 20 px tall, never wrapped across lines (`ShortcutKeys`).
+- **Keycaps in a sentence** (`ShortcutKeys inline`): sized from the text, 1.25em tall and centred on the line, so they fit inside the line box and a wrapped line does not crowd the next.
+- **Leading**: body and caption text lead at about 1.5 (14/21, 12/18; Large 16/24, 13/20), so paragraphs in Welcome, tab intros, Help and dialogs read easily. Names in rows stay tight.
 - **Tracking**: body and smaller text use the system font's own tracking; the screen title (18 px) is -0.01em and the Welcome title (22 px) -0.02em. Numbers (PIDs, ports, CPU, memory) are tabular.
 
 ## Tokens
@@ -116,11 +120,11 @@ Panels, rows, menus, dialogs and toasts stay flat. Increase Contrast gives every
 shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, AlertDialog, DropdownMenu (the row's More menu), Tooltip, Sonner, Kbd, Switch, Slider, Command (cmdk, for the ⌘K palette). Icons: Hugeicons, imported in one icons file. App icons come from the system.
 
 - Shortcuts are printed only through one `ShortcutKeys` component that draws `Kbd` chips, so a shortcut looks the same everywhere.
-- Tooltips open after 600 ms. Every icon-only control (Help, Settings, More, Clear selection, Close, Back, a row's checkbox) and every row button has one that names it and shows its shortcut (Quit `↩`, More `⌘.`). Every status chip has one that explains the word ("Needs admin password: Another user runs it. macOS will ask for your password; Reaper never sees it."), from the same text Help shows. A tooltip is never the only place a fact lives.
+- Tooltips: the first opens after 350 ms with a short fade and scale from 0.96 (120 ms ease-out). For 500 ms after a tooltip was shown, moving to the next control shows its tooltip at once, with no delay and no motion. Set once in the shared `TooltipProvider`; Reduce Motion drops the motion, the delay stays. Every icon-only control (Help, Settings, More, Clear selection, Close, Back, a row's checkbox) and every row button has one that names it and shows its shortcut (Quit `⌘⌫`, Actions `↩`). Every status chip has one that explains the word ("Needs admin password: Another user runs it. macOS will ask for your password; Reaper never sees it."), from the same text Help shows. A tooltip is never the only place a fact lives.
 
 ## Rows and states
 
-- **Row** (56 px): icon or monogram, name, a secondary line (status chip, then PID, port, user, CPU or memory in mono), then the actions, **always visible**: the main action as a labelled compact button (Quit, Kill, Kill as admin…) and a More button (⋯) for the rarer ones (Force Quit, Copy PID). Risky actions in More say what happens ("Closes it at once. Unsaved work is lost.").
+- **Row** (56 px): icon or monogram, name, a secondary line (status chip, then PID, port, user, CPU or memory in mono), then the actions, **always visible**: the main action as a labelled compact button (Quit, Kill, Kill as admin…) and a More button (⋯) whose menu lists the main action first, then the rarer ones (Force Quit, Copy PID). Risky actions in More say what happens ("Closes it at once. Unsaved work is lost.").
 - **Status chips**: a word with a small dot: In front, Hidden (Apps); Yours, Needs admin password, Protected (Ports and Processes). The colour is on the dot only, never on the word.
 - **Foreign Process**: chip "Needs admin password"; the action reads "Kill as admin…".
 - **Protected Process**: dimmed, lock icon, chip "Protected", no action; its tooltip and VoiceOver label give the reason ("launchd: macOS needs it to run").
@@ -139,7 +143,7 @@ shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, Aler
 - **Keyboard**: every action works without a mouse; a visible 2 px focus ring; focus order follows the layout; dialogs trap focus and return it. Rows take real focus (one row in the Tab order, `↑` `↓` move it), so VoiceOver reads each row; when a row or its button goes away, focus moves to the next row, never to nowhere.
 - **VoiceOver**: every control has an accessible name that includes its target ("Quit Discord", "Kill node, PID 4821"); lists are lists; tabs are tabs; status chips are read as text; a row reads its facts in screen order and a Protected row adds its reason as a description; outcomes are announced through one polite live region (`announce()`), toasts through Sonner's.
 - **macOS settings**: Reduce Motion turns motion off; Increase Contrast strengthens hairlines, text tiers and material edges; Reduce Transparency changes nothing because the window is already opaque.
-- **Text size**: Settings offers Default and Large (body 14 px or 16 px, every type size scales with it; rows, controls and spacing keep their size). Every screen must fit 420 px wide at Large. Set as `data-text-size` on the root, which redefines the type tokens.
+- **Text size**: Settings offers Default and Large (body 14 px or 16 px, every type size scales with it; rows, controls and spacing keep their size). Every screen must fit 420 px wide at Large. When a row runs short of room, its secondary line gives way in this order: the address or user goes first, then "Needs admin password" reads "Admin"; the PID always shows whole and only the name gets an ellipsis. In a narrow list (about 460 px at Default, 520 px at Large) "Kill as admin…" reads "Kill…" (its tooltip and VoiceOver name keep "Kill as admin") and the Processes sort becomes one button with a menu, so the search keeps room to type. Set as `data-text-size` on the root, which redefines the type tokens.
 - **Hit areas**: at least 28 × 28 px for every control, even compact ones. The root stays at 16 px, so 1 rem is 16 px and the spacing grid is exact.
 - **Never colour alone**: every status has a word or an icon.
 
@@ -147,24 +151,24 @@ shadcn/ui on Base UI, added through its CLI: Tabs, Input, Button, Checkbox, Aler
 
 One key handler, one key-to-command map (`src/features/keyboard/keymap.ts`, with tests). Typing keys stay with a focused text field; an open dialog, menu or listbox keeps every key.
 
-| Action                         | Keys                                                                                                                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| Open Reaper from any App       | `⌥⌘K` (set in Settings)                                                                                             |
-| Commands (palette)             | `⌘K`                                                                                                                |
-| Search                         | `/` (when not typing) or `⌘F`                                                                                       |
-| Tabs                           | `⌘1` to `⌘3`                                                                                                        |
-| Move between rows              | `↑` `↓`                                                                                                             |
-| Main action of the focused row | `Return` or `⌘⌫`: Quit, Kill or Kill as admin…; Kill still confirms. With rows selected, `⌘⌫` acts on the selection |
-| Row More menu                  | `⌘.` or `→`                                                                                                         |
-| Force Quit                     | `⌥⌘⌫`                                                                                                               |
-| Select, select all             | `Space`, `⌘A`                                                                                                       |
-| Copy the row's PID             | `⌘C` on a row (copies text instead when text is selected)                                                           |
-| Refresh                        | `⌘R`                                                                                                                |
-| Help                           | `?` or `⌘/`                                                                                                         |
-| Settings                       | `⌘,`                                                                                                                |
-| Esc                            | Closes Commands, then clears the search, then the selection, then hides the popover in Menu bar only mode           |
+| Action                   | Keys                                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open Reaper from any App | `⌥⌘K` (set in Settings)                                                                                                                                                      |
+| Commands (palette)       | `⌘K`                                                                                                                                                                         |
+| Search                   | `/` (when not typing) or `⌘F`; the field shows `/`                                                                                                                           |
+| Tabs                     | `⌘1` to `⌘3`                                                                                                                                                                 |
+| Move between rows        | `↑` `↓`                                                                                                                                                                      |
+| Row actions menu         | `Return`, `⌘.` or `→`: opens the row's menu with the main action highlighted; a second `Return` runs it                                                                      |
+| Main action at once      | `⌘⌫`: Quit, Kill or Kill as admin…; Kill still confirms. With rows selected, it acts on the selection                                                                        |
+| Force Quit               | `⌥⌘⌫`                                                                                                                                                                        |
+| Select, select all       | `Space`, `⌘A`                                                                                                                                                                |
+| Copy the row's PID       | `⌘C` on a row (copies text instead when text is selected)                                                                                                                    |
+| Refresh                  | `⌘R`                                                                                                                                                                         |
+| Help                     | `?` or `⌘/`                                                                                                                                                                  |
+| Settings                 | `⌘,`                                                                                                                                                                         |
+| Esc                      | Closes Commands; in the search, clears the text, then gives focus back to the list (the active row); then clears the selection; then hides the popover in Menu bar only mode |
 
-In a confirm, focus starts on Cancel and Return presses the focused button.
+Return on a row never ends anything by itself: one stray Return only opens the menu. In a confirm, focus starts on Cancel and Return presses the focused button.
 
 **Commands (⌘K)**: a dialog surface near the top of the window with one search field and results grouped by space under small headings: Apps, Listening Ports, Processes, Commands (Settings, Help, Refresh, Text size, Sound effects, Menu bar only, Show welcome). Ranking: exact port, exact PID, name prefix, name contains, then a port or PID that contains the query; a group with a better best match moves up, so `3000` shows the Process on port 3000 first. Return runs the result's main action through the same paths as the row (Force Quit, Kill and Kill as admin confirm first); `⌘.` lists its other actions, Esc steps back. The selected result has the row hover fill; a footer line says what Return, `⌘.` and Esc do. A combobox over a listbox for VoiceOver; focus returns to where it was.
 

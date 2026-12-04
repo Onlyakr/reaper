@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type AnimationEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { Announcer } from "@/components/announcer";
 import {
@@ -25,6 +25,7 @@ import { SettingsView } from "@/features/settings/settings-view";
 import { useSettingsOpen } from "@/features/settings/use-settings-open";
 import { useShortcutFailure } from "@/features/settings/use-shortcut-failure";
 import { TabKeysContext, createTabKeysSlot, useKeyboard } from "@/features/keyboard/use-keyboard";
+import { focusListWhenReady } from "@/features/keyboard/use-row-cursor";
 import { hideWindow } from "@/lib/commands";
 import { shouldFadeTab } from "@/lib/motion";
 import { syncSoundEffects } from "@/lib/sound";
@@ -46,9 +47,6 @@ interface TabView {
 
 const FIRST_VIEW: TabView = { tab: "apps", fade: false, at: Number.NEGATIVE_INFINITY };
 
-/** DESIGN.md: tooltips open after 600 ms. */
-const TOOLTIP_DELAY_MS = 600;
-
 export function App() {
   useShortcutFailure();
   const [settingsOpen, setSettingsOpen] = useSettingsOpen();
@@ -60,26 +58,23 @@ export function App() {
       last.tab === next ? last : { tab: next, fade: shouldFadeTab(at - last.at), at },
     );
   };
-  // Drop the fade once it ran or was cut off, so un-hiding the tabs after Settings does not replay it.
-  const fadeDone = (event: AnimationEvent<HTMLDivElement>) => {
-    if (event.animationName === "tab-in") setView((last) => ({ ...last, fade: false }));
-  };
-  const panel = {
-    className: "min-h-0",
-    "data-fade": view.fade,
-    onAnimationEnd: fadeDone,
-    onAnimationCancel: fadeDone,
-  };
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useFadeDone(tabsRef, () => setView((last) => (last.fade ? { ...last, fade: false } : last)));
+  const panel = { className: "min-h-0", "data-fade": view.fade };
+  // Bumped by ⌘1-3, so focus moves to the list even when the tab did not change.
+  const [listFocusRequest, setListFocusRequest] = useState(0);
   const [tabKeys] = useState(createTabKeysSlot);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const help = useHelp();
-  const covered = settingsOpen || help.welcomeOpen;
+  const cover = help.welcomeOpen ? "welcome" : settingsOpen ? "settings" : null;
+  const covered = cover !== null;
   const soundEffects = help.settings?.soundEffects ?? false;
   useEffect(() => syncSoundEffects(soundEffects), [soundEffects]);
   const header = useRef<HTMLElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   useReturnFocus({
+    listFocusRequest,
     settingsOpen,
     welcomeOpen: help.welcomeOpen,
     welcomeFromHelp: help.welcomeFromHelp,
@@ -89,8 +84,12 @@ export function App() {
   });
   useKeyboard({
     slot: tabKeys,
-    enabled: !covered,
-    onTab: (index) => setTab(TABS[index].value),
+    cover,
+    onTab: (index) => {
+      setTab(TABS[index].value);
+      setListFocusRequest((count) => count + 1);
+    },
+    onCloseSettings: () => setSettingsOpen(false),
     onEscapeIdle: () => void hideWindow(),
     onHelp: help.openHelp,
     onSettings: () => setSettingsOpen(true),
@@ -99,7 +98,7 @@ export function App() {
 
   return (
     <TabKeysContext value={tabKeys}>
-      <TooltipProvider delay={TOOLTIP_DELAY_MS}>
+      <TooltipProvider>
         {help.welcomeOpen && help.settings !== null ? (
           <Welcome
             settings={help.settings}
@@ -111,6 +110,7 @@ export function App() {
         )}
         {/* Hidden, not unmounted, so each tab keeps its search and scroll while Settings is open. */}
         <Tabs
+          ref={tabsRef}
           value={tab}
           onValueChange={(value: TabValue) => setTab(value)}
           className="h-full gap-0"
@@ -157,12 +157,38 @@ export function App() {
 }
 
 /**
+ * Drops the tab fade once it ran or was cut off, so un-hiding the tabs after Settings does not
+ * replay it. React has no `animationcancel` prop, so both events are heard on the tabs' root.
+ */
+function useFadeDone(tabs: RefObject<HTMLElement | null>, onDone: () => void) {
+  const latest = useRef(onDone);
+  useEffect(() => {
+    latest.current = onDone;
+  });
+  useEffect(() => {
+    const root = tabs.current;
+    if (!root) return;
+    const done = (event: AnimationEvent) => {
+      if (event.animationName === "tab-in") latest.current();
+    };
+    root.addEventListener("animationend", done);
+    root.addEventListener("animationcancel", done);
+    return () => {
+      root.removeEventListener("animationend", done);
+      root.removeEventListener("animationcancel", done);
+    };
+  }, [tabs]);
+}
+
+/**
  * Settings and Welcome replace the tabs, so the control that had focus is hidden while they are
  * open. When they close, focus goes to where the user will look next: the Settings button after
  * Settings, the Help button after a Welcome opened from Help, the selected tab after the first-run
- * Welcome.
+ * Welcome. After ⌘1-3 (from a tab or from Settings) it goes to the shown list's active row. A
+ * returned button does not open its tooltip: the user did not move to it.
  */
 function useReturnFocus({
+  listFocusRequest,
   settingsOpen,
   welcomeOpen,
   welcomeFromHelp,
@@ -170,6 +196,7 @@ function useReturnFocus({
   helpButton,
   settingsButton,
 }: {
+  listFocusRequest: number;
   settingsOpen: boolean;
   welcomeOpen: boolean;
   welcomeFromHelp: boolean;
@@ -177,20 +204,41 @@ function useReturnFocus({
   helpButton: RefObject<HTMLButtonElement | null>;
   settingsButton: RefObject<HTMLButtonElement | null>;
 }) {
-  const was = useRef({ settingsOpen, welcomeOpen, welcomeFromHelp });
+  const was = useRef({ listFocusRequest, settingsOpen, welcomeOpen, welcomeFromHelp });
   useEffect(() => {
     const before = was.current;
-    was.current = { settingsOpen, welcomeOpen, welcomeFromHelp };
+    was.current = { listFocusRequest, settingsOpen, welcomeOpen, welcomeFromHelp };
     if (settingsOpen || welcomeOpen) return;
+    const selectedTab =
+      header.current?.querySelector<HTMLElement>("[role='tab'][aria-selected='true']") ?? null;
+    if (listFocusRequest !== before.listFocusRequest) return focusListWhenReady(selectedTab);
     let target: HTMLElement | null = null;
     if (before.settingsOpen) target = settingsButton.current;
     else if (before.welcomeOpen && before.welcomeFromHelp) target = helpButton.current;
-    else if (before.welcomeOpen) {
-      target =
-        header.current?.querySelector<HTMLElement>("[role='tab'][aria-selected='true']") ?? null;
-    }
-    target?.focus({ focusVisible: true } as FocusOptions);
-  }, [settingsOpen, welcomeOpen, welcomeFromHelp, header, helpButton, settingsButton]);
+    else if (before.welcomeOpen) target = selectedTab;
+    if (target !== null) focusQuietly(target);
+  }, [
+    listFocusRequest,
+    settingsOpen,
+    welcomeOpen,
+    welcomeFromHelp,
+    header,
+    helpButton,
+    settingsButton,
+  ]);
+}
+
+/** Focuses with the ring shown; `data-quiet-focus` holds its tooltip back until it is left. */
+function focusQuietly(element: HTMLElement) {
+  element.dataset.quietFocus = "";
+  element.addEventListener(
+    "blur",
+    () => {
+      delete element.dataset.quietFocus;
+    },
+    { once: true },
+  );
+  element.focus({ focusVisible: true } as FocusOptions);
 }
 
 /** Traffic lights, the tabs (icon and name), then Help and Settings. The drag region. */
@@ -264,7 +312,13 @@ function HeaderButton({
   onClick: () => void;
 }) {
   return (
-    <Tooltip>
+    <Tooltip
+      onOpenChange={(open, details) => {
+        // Focus put back here by `useReturnFocus` shows the ring, not the tooltip.
+        const quiet = ref.current?.dataset.quietFocus !== undefined;
+        if (open && quiet && details.reason === "trigger-focus") details.cancel();
+      }}
+    >
       <TooltipTrigger
         render={
           <Button

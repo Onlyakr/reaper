@@ -2,8 +2,15 @@ import { createContext, useContext, useEffect, useRef } from "react";
 
 import { copyPid } from "@/features/list/copy";
 
-import { commandFor, focusKindOf, type FocusKind } from "./keymap";
-import { activeRowElement, pressRowButton, rowPid } from "./use-row-cursor";
+import {
+  commandFor,
+  commandUnderCover,
+  escapeStep,
+  focusKindOf,
+  type Cover,
+  type FocusKind,
+} from "./keymap";
+import { activeRowElement, focusList, openRowMenu, rowPid } from "./use-row-cursor";
 
 /** What the active tab does for each key. */
 export interface TabKeys {
@@ -15,8 +22,41 @@ export interface TabKeys {
   end: () => void;
   forceEnd?: () => void;
   refresh: () => void;
-  /** Clears the search, then the selection. False when nothing was left to clear. */
+  /** One step of `runEscape`. False when nothing was left to do. */
   escape: () => boolean;
+}
+
+/**
+ * One Esc in a tab (see `escapeStep`): clears the search text, then leaves the search for the
+ * list, then clears the selection. False when nothing was left to do.
+ */
+export function runEscape({
+  query,
+  setQuery,
+  search,
+  selected,
+  clearSelection,
+}: {
+  query: string;
+  setQuery: (query: string) => void;
+  search: HTMLInputElement | null;
+  selected: number;
+  clearSelection: () => void;
+}): boolean {
+  const inSearch = search !== null && document.activeElement === search;
+  switch (escapeStep({ query, inSearch, selected })) {
+    case "clearSearch":
+      setQuery("");
+      return true;
+    case "leaveSearch":
+      focusList(search);
+      return true;
+    case "clearSelection":
+      clearSelection();
+      return true;
+    case "idle":
+      return false;
+  }
 }
 
 /** Holds the mounted tab's keys. Only the active tab is mounted. */
@@ -57,6 +97,8 @@ export interface AppKeys {
   onHelp: () => void;
   onSettings: () => void;
   onPalette: () => void;
+  /** Leaves Settings for the list. */
+  onCloseSettings: () => void;
 }
 
 /** The row the row keys act on: the focused row, else the list's active row. */
@@ -76,19 +118,19 @@ function hasTextSelection(): boolean {
  */
 export function useKeyboard({
   slot,
-  enabled,
+  cover,
   ...appKeys
-}: AppKeys & { slot: TabKeysSlot; enabled: boolean }) {
-  const latest = useRef({ enabled, appKeys });
+}: AppKeys & { slot: TabKeysSlot; cover: Cover }) {
+  const latest = useRef({ cover, appKeys });
   useEffect(() => {
-    latest.current = { enabled, appKeys };
+    latest.current = { cover, appKeys };
   });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing) return;
       const focus = focusKindOf(document.activeElement);
-      const command = commandFor({
+      const pressed = commandFor({
         key: event.key,
         metaKey: event.metaKey,
         altKey: event.altKey,
@@ -97,13 +139,19 @@ export function useKeyboard({
         focus,
         textSelected: hasTextSelection(),
       });
-      if (command === null) return;
+      if (pressed === null) return;
       // ⌘R, ⌘F and ⌘A belong to Reaper: never let the webview reload, find or select the page.
-      if (["refresh", "focusSearch", "selectAll"].includes(command.kind)) event.preventDefault();
-      const { enabled, appKeys } = latest.current;
-      const tab = slot.get();
-      if (!enabled) return;
+      if (["refresh", "focusSearch", "selectAll"].includes(pressed.kind)) event.preventDefault();
+      const { cover, appKeys } = latest.current;
+      const command = commandUnderCover(pressed, cover);
+      if (command === null) return;
       event.preventDefault();
+      if (cover === "settings") {
+        appKeys.onCloseSettings();
+        if (command.kind === "tab") appKeys.onTab(command.index);
+        return;
+      }
+      const tab = slot.get();
       switch (command.kind) {
         case "tab":
           return appKeys.onTab(command.index);
@@ -113,11 +161,8 @@ export function useKeyboard({
           return appKeys.onSettings();
         case "palette":
           return appKeys.onPalette();
-        case "mainAction":
-          pressRowButton(targetRow(focus), "main");
-          return;
         case "moreActions":
-          pressRowButton(targetRow(focus), "more");
+          openRowMenu(targetRow(focus));
           return;
         case "copyPid": {
           const pid = rowPid(targetRow(focus));

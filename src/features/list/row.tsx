@@ -55,7 +55,12 @@ export function Row({
   );
 }
 
-/** The row's name and its secondary line (status chip, then PID, port, user in mono). */
+/**
+ * The row's name and its secondary line (status chip, then PID, port, user in mono). Only the name
+ * gets an ellipsis. The secondary line is a container: when it runs short, the chip takes its
+ * short word and the address or user goes before the PID, which always shows whole. Nothing in it
+ * ever spills under the actions.
+ */
 export function RowText({
   name,
   dimmed = false,
@@ -72,16 +77,20 @@ export function RowText({
       >
         {name}
       </span>
-      <span className="flex min-w-0 items-center gap-1.5 font-mono text-caption leading-tight text-fg-muted">
+      <span className="@container flex min-w-0 items-center gap-1.5 overflow-hidden font-mono text-caption leading-tight text-fg-muted">
         {children}
       </span>
     </div>
   );
 }
 
-/** The list area: the rows, or one sentence saying what would show. Space, not a line, sets it off. */
+/**
+ * The list area: the rows, or one sentence saying what would show. Space, not a line, sets it off.
+ * The scrollbar gutter is always kept (with "Always show scroll bars" on), so a list that starts
+ * to scroll, or a tab switch, does not shift the rows sideways.
+ */
 export function ListArea({ children }: { children: ReactNode }) {
-  return <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>;
+  return <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">{children}</div>;
 }
 
 export function ListMessage({ children }: { children: ReactNode }) {

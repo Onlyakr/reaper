@@ -59,6 +59,7 @@ export function KillRowAction({
         target={name}
         main={{
           label,
+          shortLabel: access === "foreign" ? "Kill…" : undefined,
           busyLabel: "Killing…",
           accessibleName: `${access === "foreign" ? "Kill as admin" : "Kill"} ${name}, PID ${pid}`,
           busy: killing,
@@ -72,9 +73,13 @@ export function KillRowAction({
   );
 }
 
-/** As wide as "Kill as admin…" and More, so the columns before it line up on every row. */
+/**
+ * As wide as "Kill as admin…" and More, so the columns before it line up on every row. In a narrow
+ * list the button says "Kill…" (its tooltip and VoiceOver name still say "Kill as admin"), so the
+ * column gives its width to the name and PID.
+ */
 function ActionColumn({ children }: { children: ReactNode }) {
   return (
-    <div className="flex w-36 shrink-0 justify-end in-data-[text-size=large]:w-40">{children}</div>
+    <div className="flex w-[10.3em] shrink-0 justify-end narrow-list:w-[5.6em]">{children}</div>
   );
 }
