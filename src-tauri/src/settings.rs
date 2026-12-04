@@ -29,6 +29,10 @@ pub struct Settings {
     /// Short UI sounds; off by default (DESIGN.md Sound).
     pub sound_effects: bool,
     pub text_size: TextSize,
+    /// Checks GitHub for an Update once a day; on by default (ADR 0005).
+    pub check_for_updates: bool,
+    /// When the last update check ran, in seconds since 1970. Not shown in Settings.
+    pub last_update_check: Option<u64>,
 }
 
 /// Body text 14 px (Default) or 16 px (Large); every type size scales with it (DESIGN.md).
@@ -52,6 +56,8 @@ impl Default for Settings {
             welcome_done: false,
             sound_effects: false,
             text_size: TextSize::Default,
+            check_for_updates: true,
+            last_update_check: None,
         }
     }
 }
@@ -141,6 +147,10 @@ impl SettingsStore {
         }
         Ok(())
     }
+
+    pub fn record_update_check(&self, at_secs: u64) -> Result<(), SettingsError> {
+        self.update(|settings| settings.last_update_check = Some(at_secs))
+    }
 }
 
 /// Writes to a temporary file, then renames it, so a crash mid-write cannot leave half a file.
@@ -169,6 +179,7 @@ pub struct SettingsView {
     pub welcome_done: bool,
     pub sound_effects: bool,
     pub text_size: TextSize,
+    pub check_for_updates: bool,
 }
 
 fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
@@ -185,6 +196,7 @@ fn view(app: &AppHandle, store: &SettingsStore) -> SettingsView {
         welcome_done: saved.welcome_done,
         sound_effects: saved.sound_effects,
         text_size: saved.text_size,
+        check_for_updates: saved.check_for_updates,
     }
 }
 
@@ -215,7 +227,7 @@ pub fn set_launch_at_login(
 
 /// Gatekeeper runs a quarantined App moved nowhere from a read-only copy under
 /// `.../AppTranslocation/<uuid>/d/`.
-fn is_translocated(exe: &Path) -> bool {
+pub(crate) fn is_translocated(exe: &Path) -> bool {
     exe.components()
         .any(|part| part.as_os_str() == "AppTranslocation")
 }
@@ -291,6 +303,16 @@ pub fn set_text_size(
     Ok(view(&app, &store))
 }
 
+#[tauri::command]
+pub fn set_check_for_updates(
+    app: AppHandle,
+    store: State<'_, SettingsStore>,
+    enabled: bool,
+) -> Result<SettingsView, SettingsError> {
+    store.update(|settings| settings.check_for_updates = enabled)?;
+    Ok(view(&app, &store))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -323,6 +345,17 @@ mod tests {
         assert!(!settings.menu_bar_only);
         assert!(!settings.welcome_done);
         assert!(!settings.sound_effects);
+        assert!(settings.check_for_updates);
+        assert_eq!(settings.last_update_check, None);
+    }
+
+    #[test]
+    fn checks_for_updates_unless_turned_off() {
+        assert!(Settings::from_json(r#"{"welcomeDone":true}"#).check_for_updates);
+        assert!(!Settings::from_json(r#"{"checkForUpdates":false}"#).check_for_updates);
+        let read = Settings::from_json(r#"{"lastUpdateCheck":1800000000,"gracePeriodSecs":7}"#);
+        assert_eq!(read.last_update_check, Some(1_800_000_000));
+        assert_eq!(read.grace_period_secs, 7);
     }
 
     #[test]
@@ -398,8 +431,10 @@ mod tests {
                 settings.welcome_done = true;
                 settings.sound_effects = true;
                 settings.text_size = TextSize::Large;
+                settings.check_for_updates = false;
             })
             .unwrap();
+        store.record_update_check(1_800_000_000).unwrap();
 
         let reloaded = SettingsStore::load(path.clone());
         assert_eq!(reloaded.get().grace_period_secs, 9);
@@ -407,6 +442,8 @@ mod tests {
         assert!(reloaded.get().welcome_done);
         assert!(reloaded.get().sound_effects);
         assert_eq!(reloaded.get().text_size, TextSize::Large);
+        assert!(!reloaded.get().check_for_updates);
+        assert_eq!(reloaded.get().last_update_check, Some(1_800_000_000));
         assert!(!path.with_extension("json.partial").exists());
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }

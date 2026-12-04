@@ -3,11 +3,15 @@ use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Wry};
 
-use crate::popover;
+use crate::{popover, updates};
 
 const OPEN: &str = "open";
 const SETTINGS: &str = "settings";
+const CHECK_FOR_UPDATES: &str = "check-for-updates";
 const QUIT: &str = "quit";
+/// The app menu's own id, so a tray click is never handled twice by the app-wide handler.
+const APP_MENU_CHECK_FOR_UPDATES: &str = "app-menu-check-for-updates";
+const CHECK_FOR_UPDATES_LABEL: &str = "Check for Updates…";
 
 pub const OPEN_SETTINGS: &str = "open-settings";
 
@@ -22,6 +26,13 @@ pub fn install(app: &AppHandle) -> tauri::Result<TrayIcon> {
         &[
             &MenuItem::with_id(app, OPEN, "Open Reaper", true, None::<&str>)?,
             &MenuItem::with_id(app, SETTINGS, "Settings…", true, None::<&str>)?,
+            &MenuItem::with_id(
+                app,
+                CHECK_FOR_UPDATES,
+                CHECK_FOR_UPDATES_LABEL,
+                true,
+                None::<&str>,
+            )?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, QUIT, "Quit Reaper", true, None::<&str>)?,
         ],
@@ -57,7 +68,43 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
                 eprintln!("reaper: could not open Settings: {error}");
             }
         }
+        CHECK_FOR_UPDATES => check_for_updates(app),
         QUIT => app.exit(0),
         _ => {}
+    }
+}
+
+/// The macOS default menu with "Check for Updates…" after "About Reaper", where Mac users
+/// look for it. Menu bar only mode has no app menu; the tray menu has the same item.
+pub fn install_app_menu(app: &AppHandle) -> tauri::Result<()> {
+    let menu = Menu::default(app)?;
+    if let Some(app_menu) = menu
+        .items()?
+        .first()
+        .and_then(|item| item.as_submenu().cloned())
+    {
+        let item = MenuItem::with_id(
+            app,
+            APP_MENU_CHECK_FOR_UPDATES,
+            CHECK_FOR_UPDATES_LABEL,
+            true,
+            None::<&str>,
+        )?;
+        app_menu.insert(&item, 1)?;
+    }
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        if event.id().as_ref() == APP_MENU_CHECK_FOR_UPDATES {
+            check_for_updates(app);
+        }
+    });
+    Ok(())
+}
+
+/// Shows the window, then lets the UI run the check, so the prompt or toast lands in view.
+fn check_for_updates(app: &AppHandle) {
+    popover::show(app, None);
+    if let Err(error) = app.emit(updates::CHECK_FOR_UPDATES, ()) {
+        eprintln!("reaper: could not check for updates: {error}");
     }
 }
