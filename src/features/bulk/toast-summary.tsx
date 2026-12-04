@@ -5,7 +5,7 @@ import type { OutcomeSummary } from "./summarize-outcomes";
 export function toastSummary({ tone, title, failures }: OutcomeSummary) {
   const description =
     failures.length === 0 ? undefined : (
-      <ul className="flex flex-col gap-0.5">
+      <ul className="mt-1 flex flex-col gap-1">
         {failures.map((line) => (
           <li key={line}>{line}</li>
         ))}

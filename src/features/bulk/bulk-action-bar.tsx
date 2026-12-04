@@ -36,7 +36,7 @@ export function BulkActionBar({
         if (event.relatedTarget !== null) focusInside.current = false;
       }}
       aria-label="Selected rows"
-      className="mx-4 my-2 flex shrink-0 flex-wrap items-center justify-end gap-1.5 rounded-panel border bg-raised px-3 py-1.5"
+      className="mx-4 mt-2 flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-panel bg-raised px-3 py-2"
     >
       <span className="min-w-0 flex-1 truncate text-body text-fg-muted">{count} selected</span>
       <Button

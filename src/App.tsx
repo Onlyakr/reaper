@@ -170,9 +170,9 @@ function AppHeader({
     <header
       ref={ref}
       data-tauri-drag-region
-      className="flex h-12 shrink-0 items-center gap-1.5 px-3 in-data-[window=normal]:pl-20"
+      className="flex h-12 shrink-0 items-center gap-2 px-3 in-data-[window=normal]:pl-20"
     >
-      <div data-tauri-drag-region className="flex min-w-0 flex-1 justify-center">
+      <div data-tauri-drag-region className="mr-1 flex min-w-0 flex-1 justify-center">
         <TabsList>
           {TABS.map((tab, index) => (
             <TabsTrigger

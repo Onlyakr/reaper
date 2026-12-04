@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,7 +8,7 @@ import type { RowCursorProps } from "@/features/keyboard/use-row-cursor";
 import type { ExitPhase } from "./row-progress";
 
 /**
- * One 52 px row of a list. Focus lands on the row itself, which VoiceOver reads as `label`, then
+ * One 56 px row of a list. Focus lands on the row itself, which VoiceOver reads as `label`, then
  * `description` (a Protected Process's reason). An ended row stops taking clicks; a collapsing one
  * fades and collapses, and is hidden from VoiceOver.
  */
@@ -35,7 +35,7 @@ export function Row({
       aria-describedby={description ? descriptionId : undefined}
       aria-hidden={exit === "collapsing" || undefined}
       className={cn(
-        "flex h-13 items-center gap-3 overflow-hidden border-b px-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "flex h-14 items-center gap-3 overflow-hidden border-b px-4 outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         selected && "bg-hover",
         exit !== null && "pointer-events-none",
         exit === "collapsing" && "animate-row-exit motion-reduce:animate-none",
@@ -75,13 +75,13 @@ export function RowText({
   );
 }
 
-/** The list area: a hairline above, then the rows or one sentence saying what would show. */
+/** The list area: the rows, or one sentence saying what would show. Space, not a line, sets it off. */
 export function ListArea({ children }: { children: ReactNode }) {
-  return <div className="min-h-0 flex-1 overflow-y-auto border-t">{children}</div>;
+  return <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>;
 }
 
 export function ListMessage({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-6 text-center text-body text-pretty text-fg-muted">{children}</p>;
+  return <p className="px-4 py-8 text-center text-body text-pretty text-fg-muted">{children}</p>;
 }
 
 /** An inline banner above the list: what happened, and Retry. */
@@ -89,7 +89,7 @@ export function ListError({ children, onRetry }: { children: ReactNode; onRetry:
   return (
     <div
       role="alert"
-      className="mx-4 mb-2 flex shrink-0 items-center gap-3 rounded-control border border-danger/40 bg-danger/10 px-3 py-2 text-body"
+      className="mx-4 mb-4 flex shrink-0 items-center gap-3 rounded-panel border border-danger/40 bg-danger/10 px-3 py-2.5 text-body"
     >
       <span className="min-w-0 flex-1">{children}</span>
       <Button size="sm" variant="secondary" onClick={onRetry}>
@@ -104,7 +104,11 @@ export function SkeletonRows({ label, icon = false }: { label: string; icon?: bo
     <div aria-busy>
       <span className="sr-only">{label}</span>
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} aria-hidden className="flex h-13 items-center gap-3 border-b px-4">
+        <div
+          key={index}
+          aria-hidden
+          className="flex h-14 items-center gap-3 border-b px-4 last:border-b-0"
+        >
           {icon && <Skeleton className="size-7.5 rounded-control" />}
           <div className="flex flex-1 flex-col gap-1.5">
             <Skeleton className="h-3 w-1/3" />

@@ -155,7 +155,7 @@ export function AppsTab() {
       >
         {TAB_INTRO.apps}
       </TabIntro>
-      <div className="shrink-0 px-4 pb-3">
+      <div className="shrink-0 px-4 pb-4">
         <SearchField
           ref={searchRef}
           value={query}

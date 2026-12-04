@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { ClearIcon, Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,10 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
-/** A flat dialog surface. It never grows past the window: the body scrolls instead. */
+/**
+ * A flat dialog surface, grouped by space: no lines between header, body and footer. It never grows
+ * past the window: the body scrolls instead.
+ */
 function DialogContent({
   className,
   children,
@@ -59,7 +62,7 @@ function DialogContent({
           <DialogPrimitive.Close
             data-slot="dialog-close"
             aria-label="Close"
-            render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
+            render={<Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />}
           >
             <Icon icon={ClearIcon} strokeWidth={2} />
           </DialogPrimitive.Close>
@@ -73,7 +76,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex shrink-0 flex-col gap-1 border-b px-4 pt-4 pb-3 pr-12", className)}
+      className={cn("flex shrink-0 flex-col gap-1 px-5 pt-5 pr-14 pb-2", className)}
       {...props}
     />
   );
@@ -83,7 +86,7 @@ function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-body"
-      className={cn("min-h-0 flex-1 overflow-y-auto px-4 py-3", className)}
+      className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", className)}
       {...props}
     />
   );
@@ -93,10 +96,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn(
-        "flex shrink-0 justify-end gap-2 rounded-b-dialog border-t bg-raised px-4 py-3",
-        className,
-      )}
+      className={cn("flex shrink-0 justify-end gap-2 px-5 pt-2 pb-5", className)}
       {...props}
     />
   );

@@ -1,6 +1,6 @@
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { shortcutKeys } from "@/lib/shortcut-symbols";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 /** Prints a shortcut as Kbd chips, the macOS way. The only place a shortcut is drawn. */
 export function ShortcutKeys({

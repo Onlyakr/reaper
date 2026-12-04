@@ -8,7 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { BackIcon, Icon, NextIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -85,11 +85,11 @@ export function Stepper({
         role="group"
         aria-roledescription="step"
         aria-label={label(current)}
-        className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2"
+        className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6"
       >
         {steps[current - 1]}
       </div>
-      <div className="flex shrink-0 items-center gap-3 border-t px-4 py-3">
+      <div className="flex shrink-0 items-center gap-3 px-4 pt-2 pb-4">
         <Button
           variant="secondary"
           className={cn(current === 1 && "invisible")}

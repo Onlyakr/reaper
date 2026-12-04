@@ -6,7 +6,7 @@ import { ShortcutKeys } from "@/components/shortcut-keys";
 import { Step, Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
 import { TAB_STORY } from "@/features/list/tab-copy";
-import { SettingRow } from "@/features/settings/settings-view";
+import { SettingGroup, SettingRow } from "@/features/settings/settings-view";
 import { markWindowMode } from "@/features/settings/window-mode";
 import { setLaunchAtLogin, setMenuBarOnly, setSoundEffects, type Settings } from "@/lib/commands";
 
@@ -57,56 +57,57 @@ export function Welcome({
       >
         <Step title="What Reaper does">
           <div className="mx-auto flex max-w-md flex-col items-center text-center">
-            <div className="mb-3 grid size-14 place-items-center rounded-[14px] border bg-bg text-fg shadow-[inset_0_1px_0_var(--hover)]">
-              <BrandMark className="size-7.5" />
-            </div>
-            <h1 className="text-welcome font-semibold text-fg">Welcome to Reaper</h1>
-            <p className="mt-1 max-w-sm text-body text-fg-muted">
-              End what you don't need, from one place. Reaper lives in your menu bar: click the
-              scythe or press <ShortcutKeys keys={openKeys} /> any time.
+            <BrandMark className="size-10 text-fg" />
+            <h1 className="mt-4 text-welcome font-semibold text-fg">Welcome to Reaper</h1>
+            <p className="mt-2 max-w-sm text-body text-pretty text-fg-muted">
+              End what you don't need, from one place. Open it from the menu bar scythe or with{" "}
+              <ShortcutKeys keys={openKeys} />.
             </p>
-            <ul className="mt-5 flex w-full flex-col gap-2 text-left">
+            <ul className="mt-8 flex w-full flex-col gap-4 text-left">
               {TAB_GUIDE.map((tab) => (
-                <li key={tab.key} className="flex gap-3 rounded-panel border bg-raised p-3">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-control bg-hover">
-                    <Icon icon={tab.icon} strokeWidth={1.8} aria-hidden className="size-4.5" />
-                  </span>
-                  <div>
-                    <h2 className="font-semibold text-fg">{tab.label}</h2>
+                <li key={tab.key} className="flex gap-3">
+                  <Icon
+                    icon={tab.icon}
+                    strokeWidth={1.8}
+                    aria-hidden
+                    className="mt-px size-4.5 shrink-0 text-fg-muted"
+                  />
+                  <div className="flex flex-col gap-1">
+                    <h2 className="font-medium text-fg">{tab.label}</h2>
                     <p className="text-fg-muted">{TAB_STORY[tab.key]}</p>
                   </div>
                 </li>
               ))}
             </ul>
-            <p className="mt-3 flex w-full gap-2.5 rounded-panel bg-raised px-3 py-2.5 text-left text-fg-muted">
+            {/* The one box on this screen: the safety promise is what matters most. */}
+            <p className="mt-8 flex w-full gap-3 rounded-panel bg-raised p-4 text-left text-fg">
               <Icon
                 icon={LockIcon}
                 strokeWidth={1.8}
                 aria-hidden
-                className="mt-px size-4 shrink-0"
+                className="mt-px size-4.5 shrink-0"
               />
-              Safe by design: Reaper always asks before it ends anything risky, and never ends what
-              macOS needs to run.
+              Reaper asks before it ends anything risky, and never ends what macOS needs to run.
             </p>
           </div>
         </Step>
         <Step title="Set up">
-          <div className="mx-auto flex max-w-md flex-col gap-4">
+          <div className="mx-auto flex max-w-md flex-col gap-8">
             <div className="text-center">
               <h1 className="text-welcome font-semibold text-fg">Set up Reaper</h1>
-              <p className="mt-1 text-body text-fg-muted">
+              <p className="mt-2 text-body text-fg-muted">
                 You can change these any time in Settings.
               </p>
             </div>
             {error && (
               <div
                 role="alert"
-                className="rounded-control border border-danger/40 px-3 py-2 text-body text-danger"
+                className="rounded-panel border border-danger/40 px-3 py-2.5 text-body text-danger"
               >
                 {error}
               </div>
             )}
-            <div className="divide-y divide-border rounded-panel border bg-raised">
+            <SettingGroup>
               <SettingRow label="Open at login">
                 <Switch
                   aria-label="Open Reaper at login"
@@ -136,23 +137,17 @@ export function Welcome({
                   }
                 />
               </SettingRow>
-              <SettingRow
-                label="Sound effects"
-                hint={
-                  <p className="text-caption text-fg-muted">
-                    Short sounds when something ends or fails.
-                  </p>
-                }
-              >
+              <SettingRow label="Sound effects">
                 <Switch
                   aria-label="Sound effects"
                   checked={settings.soundEffects}
                   onCheckedChange={(checked) => apply(setSoundEffects(checked))}
                 />
               </SettingRow>
-            </div>
-            <p className="rounded-panel border border-dashed px-3 py-2.5 text-center text-fg-muted">
-              Press <ShortcutKeys keys={openKeys} /> any time to open Reaper.
+            </SettingGroup>
+            {/* The one box on this screen: the shortcut to try now. */}
+            <p className="rounded-panel bg-raised p-4 text-center text-fg">
+              Try it: press <ShortcutKeys keys={openKeys} /> any time to open Reaper.
             </p>
           </div>
         </Step>

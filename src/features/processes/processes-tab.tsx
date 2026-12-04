@@ -150,7 +150,7 @@ function SortControl({
   onChange: (sort: ProcessSort) => void;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 px-4 pb-3">
+    <div className="flex shrink-0 items-center gap-2 px-4 pb-4">
       <span id="process-sort-label" className="text-caption text-fg-muted">
         Sort by
       </span>

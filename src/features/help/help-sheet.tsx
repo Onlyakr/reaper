@@ -8,7 +8,6 @@ import {
   DialogBody,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -26,32 +25,42 @@ function shortcuts(
 ): readonly { keys: readonly Keys[]; join?: "to" | "or"; does: string }[] {
   return [
     { keys: [openReaper], does: "Open or hide Reaper, from any App" },
-    { keys: ["mod+1", "mod+3"], join: "to", does: "Go to Apps, Ports or Processes" },
+    { keys: ["mod+1", "mod+3"], join: "to", does: "Switch tab" },
     { keys: ["mod+f"], does: "Search" },
     { keys: [["↑", "↓"]], does: "Move between rows" },
     { keys: ["space"], does: "Select a row" },
-    { keys: ["mod+backspace"], does: "Quit the App or Kill the Process" },
-    { keys: ["alt+mod+backspace"], does: "Force Quit the App" },
-    { keys: ["mod+r"], does: "Refresh the list" },
+    { keys: ["mod+backspace"], does: "Quit or Kill" },
+    { keys: ["alt+mod+backspace"], does: "Force Quit" },
+    { keys: ["mod+r"], does: "Refresh" },
     { keys: ["mod+comma"], does: "Settings" },
     { keys: [["?"], "mod+slash"], join: "or", does: "Help" },
     {
       keys: ["escape"],
-      does: "Clear the search, then the selection, then close Reaper in menu bar only mode",
+      does: "Clear the search, then the selection; in menu bar only mode, hide Reaper",
     },
   ];
 }
 
+/** A section title with its content 8 px below. Sections sit 32 px apart (the DialogBody gap). */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2 pb-4">
-      <h3 className="text-caption font-semibold tracking-wide text-fg-muted uppercase">{title}</h3>
+    <section className="flex flex-col gap-2">
+      <h3 className="font-semibold text-fg">{title}</h3>
       {children}
     </section>
   );
 }
 
-/** What each tab does, what the status words mean, and every shortcut. */
+const ACCESS_HELP = [
+  { access: "own", text: "You started it. Kill ends it right away." },
+  {
+    access: "foreign",
+    text: "Run by another user. macOS asks for your password; Reaper never sees it.",
+  },
+  { access: "protected", text: "macOS needs it, so Reaper never ends it." },
+] as const;
+
+/** What each tab does, what the status words mean, and every shortcut. Built for scanning. */
 export function HelpSheet({
   open,
   onOpenChange,
@@ -70,24 +79,21 @@ export function HelpSheet({
       {/* Focus Done, at the bottom, so the sheet opens scrolled to the top. */}
       <DialogContent initialFocus={doneRef}>
         <DialogHeader>
-          <DialogTitle>Help</DialogTitle>
-          <DialogDescription>
-            What each tab does, what the status words mean, and every shortcut.
-          </DialogDescription>
+          <DialogTitle className="text-heading">Help</DialogTitle>
         </DialogHeader>
-        <DialogBody>
+        <DialogBody className="flex flex-col gap-8">
           <Section title="Tabs">
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-4">
               {TAB_GUIDE.map((tab) => (
-                <li key={tab.key} className="flex gap-3 rounded-panel border bg-raised p-3">
+                <li key={tab.key} className="flex gap-3">
                   <Icon
                     icon={tab.icon}
                     strokeWidth={1.8}
                     aria-hidden
-                    className="mt-px size-4.5 shrink-0"
+                    className="mt-px size-4.5 shrink-0 text-fg-muted"
                   />
-                  <div>
-                    <h4 className="font-semibold text-fg">{tab.label}</h4>
+                  <div className="flex flex-col gap-1">
+                    <h4 className="font-medium text-fg">{tab.label}</h4>
                     <p className="text-fg-muted">{TAB_INTRO[tab.key]}</p>
                   </div>
                 </li>
@@ -95,29 +101,19 @@ export function HelpSheet({
             </ul>
           </Section>
           <Section title="Status words">
-            <p className="text-fg-muted">On Ports and Processes, each row says who may end it.</p>
-            <dl className="flex flex-col gap-1 [&>dd]:mb-2 [&>dd]:last:mb-0">
-              <dt>
-                <AccessChip access="own" />
-              </dt>
-              <dd className="text-fg-muted">You started it. Kill ends it right away.</dd>
-              <dt>
-                <AccessChip access="foreign" />
-              </dt>
-              <dd className="text-fg-muted">
-                Another user runs it, often macOS itself. Kill as admin asks for your password in
-                macOS's own dialog; Reaper never sees it.
-              </dd>
-              <dt>
-                <AccessChip access="protected" />
-              </dt>
-              <dd className="text-fg-muted">
-                macOS needs it to run, so Reaper never ends it. The lock says why.
-              </dd>
+            <dl className="flex flex-col gap-4">
+              {ACCESS_HELP.map((item) => (
+                <div key={item.access} className="flex flex-col items-start gap-1.5">
+                  <dt>
+                    <AccessChip access={item.access} />
+                  </dt>
+                  <dd className="text-fg-muted">{item.text}</dd>
+                </div>
+              ))}
             </dl>
           </Section>
           <Section title="Keyboard">
-            <table className="w-full border-separate border-spacing-y-1.5">
+            <table className="w-full">
               <thead className="sr-only">
                 <tr>
                   <th scope="col">Keys</th>
@@ -127,7 +123,7 @@ export function HelpSheet({
               <tbody>
                 {shortcuts(openReaperShortcut).map((row) => (
                   <tr key={row.does}>
-                    <td className="w-px pr-3 align-top whitespace-nowrap">
+                    <td className="w-px py-1.5 pr-4 align-top whitespace-nowrap">
                       <span className="inline-flex items-center gap-1 text-caption text-fg-muted">
                         {row.keys.map((keys, index) => (
                           <span key={index} className="inline-flex items-center gap-1">
@@ -137,15 +133,15 @@ export function HelpSheet({
                         ))}
                       </span>
                     </td>
-                    <td className="text-fg">{row.does}</td>
+                    <td className="py-1.5 align-top text-fg">{row.does}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </Section>
         </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" onClick={onShowWelcome}>
+        <DialogFooter className="pt-4">
+          <Button variant="ghost" onClick={onShowWelcome}>
             Show welcome again
           </Button>
           <DialogClose ref={doneRef} render={<Button />}>

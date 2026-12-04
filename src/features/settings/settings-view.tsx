@@ -47,6 +47,7 @@ function firstValue(value: number | readonly number[]): number {
   return typeof value === "number" ? value : (value[0] ?? 3);
 }
 
+/** One setting: its label and control on a line, an optional hint 4 px below. */
 export function SettingRow({
   label,
   hint,
@@ -57,13 +58,26 @@ export function SettingRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-13 flex-col justify-center gap-1 px-4 py-2.5">
-      <div className="flex items-center justify-between gap-3">
+    <div className="flex min-h-12 flex-col justify-center gap-1 py-3">
+      <div className="flex items-center justify-between gap-4">
         <span className="text-body text-fg">{label}</span>
         {children}
       </div>
       {hint}
     </div>
+  );
+}
+
+/**
+ * Settings that belong together: a section title, then the settings with a hairline between
+ * them. No panel around them; the space between groups does the grouping.
+ */
+export function SettingGroup({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      {title && <h2 className="font-semibold text-fg">{title}</h2>}
+      <div className="divide-y divide-border">{children}</div>
+    </section>
   );
 }
 
@@ -155,20 +169,20 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
         <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={onClose}>
           <Icon icon={BackIcon} aria-hidden />
         </Button>
-        <h1 id="settings-title" className="text-title font-semibold text-fg">
+        <h1 id="settings-title" className="text-heading font-semibold text-fg">
           Settings
         </h1>
       </header>
-      <div className="mx-3 mb-3 flex min-h-0 flex-col gap-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-2 pb-6">
         {error && (
           <div
             role="alert"
-            className="rounded-control border border-danger/40 px-3 py-2 text-body text-danger"
+            className="rounded-panel border border-danger/40 px-3 py-2.5 text-body text-danger"
           >
             {error}
           </div>
         )}
-        <div className="divide-y divide-border rounded-panel border bg-raised">
+        <SettingGroup title="Opening Reaper">
           <SettingRow label="Open at login">
             <Switch
               aria-label="Open Reaper at login"
@@ -193,28 +207,6 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                 void apply(
                   setMenuBarOnly(checked).then((next) => {
                     markWindowMode(next.menuBarOnly);
-                    return next;
-                  }),
-                )
-              }
-            />
-          </SettingRow>
-          <SettingRow
-            label="Sound effects"
-            hint={
-              <p className="text-caption text-fg-muted">
-                Short sounds when something ends or fails.
-              </p>
-            }
-          >
-            <Switch
-              aria-label="Sound effects"
-              checked={settings?.soundEffects ?? false}
-              disabled={settings === null}
-              onCheckedChange={(checked) =>
-                void apply(
-                  setSoundEffects(checked).then((next) => {
-                    syncSoundEffects(next.soundEffects);
                     return next;
                   }),
                 )
@@ -270,14 +262,9 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
               )}
             </div>
           </SettingRow>
-          <SettingRow
-            label="Text size"
-            hint={
-              <p className="text-caption text-fg-muted">
-                Body text at 14 or 16 px. Every other size follows.
-              </p>
-            }
-          >
+        </SettingGroup>
+        <SettingGroup title="Look and sound">
+          <SettingRow label="Text size">
             <SegmentedControl
               aria-label="Text size"
               value={settings?.textSize ?? "default"}
@@ -300,15 +287,32 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
               }}
             />
           </SettingRow>
+          <SettingRow label="Sound effects">
+            <Switch
+              aria-label="Sound effects"
+              checked={settings?.soundEffects ?? false}
+              disabled={settings === null}
+              onCheckedChange={(checked) =>
+                void apply(
+                  setSoundEffects(checked).then((next) => {
+                    syncSoundEffects(next.soundEffects);
+                    return next;
+                  }),
+                )
+              }
+            />
+          </SettingRow>
+        </SettingGroup>
+        <SettingGroup title="Kill">
           <SettingRow
             label="Grace Period"
             hint={
               <p className="text-caption text-fg-muted">
-                How long Kill waits after SIGTERM before it sends SIGKILL.
+                How long Kill lets a Process close itself before it forces it.
               </p>
             }
           >
-            <div className="flex w-40 items-center gap-3">
+            <div className="flex w-44 items-center gap-3">
               <Slider
                 aria-label="Grace Period in seconds"
                 min={1}
@@ -321,12 +325,12 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
                   void apply(setGracePeriod(firstValue(value))).finally(() => setGrace(null));
                 }}
               />
-              <span className="w-8 shrink-0 text-right font-mono text-body text-fg">
+              <span className="w-10 shrink-0 text-right font-mono text-body text-fg">
                 {graceSecs} s
               </span>
             </div>
           </SettingRow>
-        </div>
+        </SettingGroup>
       </div>
     </div>
   );
