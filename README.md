@@ -39,3 +39,7 @@ vp install        # dependencies and the pre-commit hook
 | `vp run release`                            | Ad-hoc signed release build, zipped to `dist-release/Reaper.zip`     |
 
 See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before opening a pull request.
+
+## License
+
+[MIT](LICENSE). Some UI components come from [React Bits](https://reactbits.dev) (MIT with the Commons Clause: they may not be sold on their own). Security reports: see [SECURITY.md](SECURITY.md).
